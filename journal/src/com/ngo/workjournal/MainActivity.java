@@ -6,6 +6,9 @@ import android.content.pm.PackageInfo;
 import android.content.pm.PackageManager;
 import android.content.pm.Signature;
 import android.net.Uri;
+import android.database.Cursor;
+import android.os.Environment;
+import android.provider.DocumentsContract;
 import android.os.Bundle;
 import android.util.Base64;
 import android.webkit.JavascriptInterface;
@@ -17,6 +20,9 @@ import android.widget.Toast;
 import java.io.ByteArrayOutputStream;
 import java.io.File;
 import java.io.FileOutputStream;
+import java.io.OutputStream;
+import java.util.ArrayList;
+import java.util.List;
 import java.net.HttpURLConnection;
 import java.net.URL;
 import java.util.regex.Matcher;
@@ -25,7 +31,7 @@ import org.json.JSONArray;
 import org.json.JSONObject;
 
 /**
- * Журнал работ 1.1.0 — учёт рабочего времени и заработка:
+ * Журнал работ 1.3.0 — учёт рабочего времени и заработка:
  * объект → работы → дни, старт/стоп по времени телефона,
  * ₽/день и ₽/час на одного, сводки месяца/года, графики, 3 темы.
  * Вся логика — в assets/index.html + assets/logic.js (localStorage).
@@ -36,6 +42,11 @@ import org.json.JSONObject;
  */
 public class MainActivity extends Activity {
     private WebView webView;
+    private static final int REQ_CREATE_DOC = 1001;
+    private static final int REQ_OPEN_TREE = 1002;
+    private static final int REQ_OPEN_DOC = 1003;
+    private byte[] pendingSaveBytes;
+    private String pendingSaveName;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -70,6 +81,236 @@ public class MainActivity extends Activity {
             });
     }
 
+
+    /* ===== Папка каталога на телефоне (1.3.0), как «Папка смет» в Смета PRO =====
+       Два пути: папка «Журнал работ» в корне памяти через File API
+       (нужен доступ ко всем файлам, Android 11+) и любая папка через
+       SAF (ACTION_OPEN_DOCUMENT_TREE, разрешение запоминается навсегда).
+       Экспорт с выбором места — ACTION_CREATE_DOCUMENT, импорт из файла —
+       ACTION_OPEN_DOCUMENT. */
+    @Override
+    protected void onActivityResult(int requestCode, int resultCode, Intent data) {
+        super.onActivityResult(requestCode, resultCode, data);
+        if (requestCode == REQ_CREATE_DOC && resultCode == RESULT_OK && data != null && data.getData() != null && pendingSaveBytes != null) {
+            try {
+                OutputStream os = getContentResolver().openOutputStream(data.getData());
+                os.write(pendingSaveBytes); os.close();
+                Toast.makeText(this, "Сохранено: " + pendingSaveName, Toast.LENGTH_LONG).show();
+            } catch (Exception e) {
+                Toast.makeText(this, "Не удалось сохранить файл: " + e.getMessage(), Toast.LENGTH_LONG).show();
+            }
+            pendingSaveBytes = null; pendingSaveName = null;
+        }
+        if (requestCode == REQ_OPEN_TREE && resultCode == RESULT_OK && data != null && data.getData() != null) {
+            try {
+                Uri treeUri = data.getData();
+                int flags = Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_GRANT_WRITE_URI_PERMISSION;
+                getContentResolver().takePersistableUriPermission(treeUri, flags);
+                getSharedPreferences("journal_folder", MODE_PRIVATE).edit().putString("tree_uri", treeUri.toString()).remove("folder_backend").remove("folder_path").apply();
+                runOnUiThread(new Runnable() { @Override public void run() { if (webView != null) webView.evaluateJavascript("window.__folderPicked && window.__folderPicked(true)", null); } });
+                Toast.makeText(this, "Папка каталога выбрана", Toast.LENGTH_LONG).show();
+            } catch (Exception e) {
+                Toast.makeText(this, "Не удалось сохранить доступ к папке: " + e.getMessage(), Toast.LENGTH_LONG).show();
+            }
+        } else if (requestCode == REQ_OPEN_TREE) {
+            runOnUiThread(new Runnable() { @Override public void run() { if (webView != null) webView.evaluateJavascript("window.__folderPicked && window.__folderPicked(false)", null); } });
+        }
+        if (requestCode == REQ_OPEN_DOC) {
+            if (resultCode == RESULT_OK && data != null && data.getData() != null) {
+                try {
+                    String text = readDocText(data.getData());
+                    String name = docDisplayName(data.getData());
+                    final String js = "window.__fileOpened && window.__fileOpened(" + JSONObject.quote(text) + "," + JSONObject.quote(name) + ")";
+                    runOnUiThread(new Runnable() { @Override public void run() { if (webView != null) webView.evaluateJavascript(js, null); } });
+                } catch (Exception e) {
+                    Toast.makeText(this, "Не удалось прочитать файл: " + e.getMessage(), Toast.LENGTH_LONG).show();
+                }
+            }
+        }
+    }
+
+    private boolean isFileBackend() {
+        return "file".equals(getSharedPreferences("journal_folder", MODE_PRIVATE).getString("folder_backend", ""));
+    }
+    private File getFileFolder() {
+        String path = getSharedPreferences("journal_folder", MODE_PRIVATE).getString("folder_path", "");
+        return path.isEmpty() ? null : new File(path);
+    }
+    private File fileForPath(String relPath) throws Exception {
+        File base = getFileFolder(); if (base == null) throw new Exception("Папка не выбрана");
+        File f = relPath == null || relPath.isEmpty() ? base : new File(base, relPath);
+        String canonBase = base.getCanonicalPath(), canonF = f.getCanonicalPath();
+        if (!canonF.equals(canonBase) && !canonF.startsWith(canonBase + File.separator)) throw new Exception("Недопустимый путь");
+        return f;
+    }
+    private boolean tryCreateFileFolder() {
+        try {
+            File root = Environment.getExternalStorageDirectory();
+            File dir = new File(root, "Журнал работ");
+            if (!dir.exists() && !dir.mkdirs() && !dir.exists()) return false;
+            getSharedPreferences("journal_folder", MODE_PRIVATE).edit().putString("folder_backend", "file").putString("folder_path", dir.getAbsolutePath()).remove("pending_auto_create").remove("tree_uri").apply();
+            return true;
+        } catch (Exception e) { return false; }
+    }
+    private boolean hasAllFilesAccess() {
+        try { return android.os.Build.VERSION.SDK_INT < 30 || Environment.isExternalStorageManager(); } catch (Exception e) { return false; }
+    }
+    @Override protected void onResume() {
+        super.onResume();
+        boolean pending = getSharedPreferences("journal_folder", MODE_PRIVATE).getBoolean("pending_auto_create", false);
+        if (pending && hasAllFilesAccess()) {
+            if (tryCreateFileFolder()) {
+                runOnUiThread(new Runnable() { @Override public void run() { if (webView != null) webView.evaluateJavascript("window.__folderAutoCreated && window.__folderAutoCreated()", null); } });
+                Toast.makeText(this, "Папка «Журнал работ» создана в корне", Toast.LENGTH_LONG).show();
+            }
+        }
+    }
+    private String okJson(boolean ok, String err) {
+        try { JSONObject o = new JSONObject(); o.put("ok", ok); if (!ok) o.put("error", err == null ? "" : err); return o.toString(); } catch (Exception e) { return "{\"ok\":false}"; }
+    }
+    private String mimeForName(String name) {
+        if (name.endsWith(".json")) return "application/json";
+        if (name.endsWith(".txt")) return "text/plain";
+        return "application/octet-stream";
+    }
+    private String fileListJson(String relPath) {
+        try {
+            File dir = fileForPath(relPath);
+            File[] files = dir.listFiles();
+            JSONArray arr = new JSONArray();
+            if (files != null) for (File f : files) {
+                JSONObject e = new JSONObject(); e.put("name", f.getName()); e.put("dir", f.isDirectory()); e.put("mime", f.isDirectory() ? "vnd.android.document/directory" : mimeForName(f.getName())); e.put("size", f.isDirectory() ? 0 : f.length()); e.put("modified", f.lastModified());
+                if (f.isDirectory()) {
+                    int dc = 0, fc = 0; File[] kids = f.listFiles(); if (kids != null) for (File k : kids) { if (k.isDirectory()) dc++; else fc++; }
+                    e.put("dirs", dc); e.put("files", fc);
+                }
+                arr.put(e);
+            }
+            JSONObject out = new JSONObject(); out.put("ok", true); out.put("path", relPath == null ? "" : relPath); out.put("rootName", "Журнал работ"); out.put("entries", arr); return out.toString();
+        } catch (Exception e) { return okJson(false, e.getMessage()); }
+    }
+    private void deleteFileRecursive(File f) throws Exception {
+        if (f.isDirectory()) { File[] kids = f.listFiles(); if (kids != null) for (File k : kids) deleteFileRecursive(k); }
+        if (!f.delete()) throw new Exception("Не удалось удалить: " + f.getName());
+    }
+    private Uri getTreeUri() {
+        String s = getSharedPreferences("journal_folder", MODE_PRIVATE).getString("tree_uri", null);
+        return s == null ? null : Uri.parse(s);
+    }
+    private Uri findChildDoc(Uri parentDoc, String name) throws Exception {
+        Uri tree = getTreeUri();
+        Uri childrenUri = DocumentsContract.buildChildDocumentsUriUsingTree(tree, DocumentsContract.getDocumentId(parentDoc));
+        Cursor c = getContentResolver().query(childrenUri, new String[]{DocumentsContract.Document.COLUMN_DOCUMENT_ID, DocumentsContract.Document.COLUMN_DISPLAY_NAME}, null, null, null);
+        try {
+            if (c != null) while (c.moveToNext()) {
+                if (name.equals(c.getString(1))) return DocumentsContract.buildDocumentUriUsingTree(tree, c.getString(0));
+            }
+        } finally { if (c != null) c.close(); }
+        return null;
+    }
+    private Uri docForPath(String relPath) throws Exception {
+        Uri tree = getTreeUri(); if (tree == null) throw new Exception("Папка не выбрана");
+        Uri doc = DocumentsContract.buildDocumentUriUsingTree(tree, DocumentsContract.getTreeDocumentId(tree));
+        if (relPath == null || relPath.isEmpty() || relPath.equals("/")) return doc;
+        for (String part : relPath.split("/")) {
+            if (part.isEmpty()) continue;
+            Uri next = findChildDoc(doc, part);
+            if (next == null) throw new Exception("Папка не найдена: " + part);
+            doc = next;
+        }
+        return doc;
+    }
+    private String docDisplayName(Uri doc) {
+        Cursor c = null;
+        try {
+            c = getContentResolver().query(doc, new String[]{DocumentsContract.Document.COLUMN_DISPLAY_NAME}, null, null, null);
+            if (c != null && c.moveToFirst()) return c.getString(0);
+        } catch (Exception ignored) {} finally { if (c != null) c.close(); }
+        return "";
+    }
+    private String docMime(Uri doc) {
+        Cursor c = null;
+        try {
+            c = getContentResolver().query(doc, new String[]{DocumentsContract.Document.COLUMN_MIME_TYPE}, null, null, null);
+            if (c != null && c.moveToFirst()) return c.getString(0);
+        } catch (Exception ignored) {} finally { if (c != null) c.close(); }
+        return "application/octet-stream";
+    }
+    private String readDocText(Uri doc) throws Exception {
+        java.io.InputStream in = getContentResolver().openInputStream(doc);
+        if (in == null) throw new Exception("нет доступа к файлу");
+        ByteArrayOutputStream bos = new ByteArrayOutputStream(); byte[] buf = new byte[8192]; int n;
+        while ((n = in.read(buf)) > 0) { bos.write(buf, 0, n); if (bos.size() > 5000000) { in.close(); throw new Exception("файл слишком большой"); } }
+        in.close();
+        return bos.toString("UTF-8");
+    }
+    private String folderListJson(String relPath) {
+        try {
+            Uri doc = docForPath(relPath);
+            Uri tree = getTreeUri();
+            Uri childrenUri = DocumentsContract.buildChildDocumentsUriUsingTree(tree, DocumentsContract.getDocumentId(doc));
+            Cursor c = getContentResolver().query(childrenUri, new String[]{DocumentsContract.Document.COLUMN_DOCUMENT_ID, DocumentsContract.Document.COLUMN_DISPLAY_NAME, DocumentsContract.Document.COLUMN_MIME_TYPE, DocumentsContract.Document.COLUMN_SIZE, DocumentsContract.Document.COLUMN_LAST_MODIFIED}, null, null, null);
+            JSONArray arr = new JSONArray();
+            try {
+                if (c != null) while (c.moveToNext()) {
+                    JSONObject e = new JSONObject();
+                    String docId = c.getString(0);
+                    e.put("name", c.getString(1));
+                    String mime = c.getString(2);
+                    boolean isDir = "vnd.android.document/directory".equals(mime);
+                    e.put("dir", isDir);
+                    e.put("mime", mime == null ? "" : mime);
+                    e.put("size", c.isNull(3) ? 0 : c.getLong(3));
+                    e.put("modified", c.isNull(4) ? 0 : c.getLong(4));
+                    if (isDir) {
+                        int dc = 0, fc = 0;
+                        try {
+                            Uri subDoc = DocumentsContract.buildDocumentUriUsingTree(tree, docId);
+                            Uri subChildren = DocumentsContract.buildChildDocumentsUriUsingTree(tree, DocumentsContract.getDocumentId(subDoc));
+                            Cursor sc = getContentResolver().query(subChildren, new String[]{DocumentsContract.Document.COLUMN_MIME_TYPE}, null, null, null);
+                            try { if (sc != null) while (sc.moveToNext()) { if ("vnd.android.document/directory".equals(sc.getString(0))) dc++; else fc++; } } finally { if (sc != null) sc.close(); }
+                        } catch (Exception ignored) {}
+                        e.put("dirs", dc); e.put("files", fc);
+                    }
+                    arr.put(e);
+                }
+            } finally { if (c != null) c.close(); }
+            JSONObject out = new JSONObject(); out.put("ok", true); out.put("path", relPath == null ? "" : relPath); out.put("rootName", docDisplayName(docForPath(""))); out.put("entries", arr);
+            return out.toString();
+        } catch (Exception e) { return okJson(false, e.getMessage()); }
+    }
+    private Uri writeSafFile(Uri parentDoc, String fileName, String mime, byte[] bytes) throws Exception {
+        Uri existing = findChildDoc(parentDoc, fileName);
+        if (existing != null) DocumentsContract.deleteDocument(getContentResolver(), existing);
+        Uri newDoc = DocumentsContract.createDocument(getContentResolver(), parentDoc, mime == null || mime.isEmpty() ? "application/octet-stream" : mime, fileName);
+        if (newDoc == null) throw new Exception("Не удалось создать файл");
+        OutputStream os = getContentResolver().openOutputStream(newDoc); os.write(bytes); os.close();
+        return newDoc;
+    }
+    private void deleteSafDoc(Uri doc) throws Exception {
+        String mime = docMime(doc);
+        if ("vnd.android.document/directory".equals(mime)) {
+            Uri tree = getTreeUri();
+            Uri childrenUri = DocumentsContract.buildChildDocumentsUriUsingTree(tree, DocumentsContract.getDocumentId(doc));
+            Cursor c = getContentResolver().query(childrenUri, new String[]{DocumentsContract.Document.COLUMN_DOCUMENT_ID}, null, null, null);
+            List<Uri> kids = new ArrayList<>();
+            try { if (c != null) while (c.moveToNext()) kids.add(DocumentsContract.buildDocumentUriUsingTree(tree, c.getString(0))); } finally { if (c != null) c.close(); }
+            for (Uri kid : kids) deleteSafDoc(kid);
+        }
+        DocumentsContract.deleteDocument(getContentResolver(), doc);
+    }
+    private void launchCreateDocument(final String name, final String mime, final byte[] bytes) {
+        runOnUiThread(new Runnable() { @Override public void run() {
+            pendingSaveBytes = bytes; pendingSaveName = name;
+            Intent i = new Intent(Intent.ACTION_CREATE_DOCUMENT);
+            i.addCategory(Intent.CATEGORY_OPENABLE);
+            i.setType(mime);
+            i.putExtra(Intent.EXTRA_TITLE, name);
+            try { startActivityForResult(i, REQ_CREATE_DOC); }
+            catch (Exception e) { Toast.makeText(MainActivity.this, "Не удалось открыть выбор места: " + e.getMessage(), Toast.LENGTH_LONG).show(); }
+        }});
+    }
+
     private class JournalBridge {
         @JavascriptInterface
         public void shareText(final String text) {
@@ -92,6 +333,103 @@ public class MainActivity extends Activity {
                     Toast.makeText(MainActivity.this, msg, Toast.LENGTH_SHORT).show();
                 }
             });
+        }
+
+        /* ===== Папка каталога и файлы (1.3.0) ===== */
+        @JavascriptInterface public String folderAutoCreate() {
+            try {
+                if (hasAllFilesAccess()) {
+                    boolean ok = tryCreateFileFolder();
+                    JSONObject o = new JSONObject(); o.put("ok", ok); if (!ok) o.put("error", "Не удалось создать папку в корне"); return o.toString();
+                } else {
+                    getSharedPreferences("journal_folder", MODE_PRIVATE).edit().putBoolean("pending_auto_create", true).apply();
+                    runOnUiThread(new Runnable() { @Override public void run() {
+                        try {
+                            Intent i;
+                            if (android.os.Build.VERSION.SDK_INT >= 30) { i = new Intent(android.provider.Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION); i.setData(Uri.parse("package:" + getPackageName())); }
+                            else { i = new Intent(android.provider.Settings.ACTION_MANAGE_ALL_FILES_ACCESS_PERMISSION); }
+                            startActivity(i);
+                        } catch (Exception e) { Toast.makeText(MainActivity.this, "Откройте Настройки > Доступ ко всем файлам и разрешите для Журнала работ", Toast.LENGTH_LONG).show(); }
+                    }});
+                    JSONObject o = new JSONObject(); o.put("ok", false); o.put("needsPermission", true); return o.toString();
+                }
+            } catch (Exception e) { return okJson(false, e.getMessage()); }
+        }
+        @JavascriptInterface public String folderStatus() {
+            try {
+                if (isFileBackend()) {
+                    File f = getFileFolder();
+                    JSONObject o = new JSONObject(); o.put("configured", f != null && f.exists()); o.put("rootName", "Журнал работ"); o.put("backend", "file"); return o.toString();
+                }
+                Uri tree = getTreeUri();
+                JSONObject o = new JSONObject();
+                if (tree == null) { o.put("configured", false); return o.toString(); }
+                o.put("configured", true); o.put("rootName", docDisplayName(docForPath(""))); o.put("backend", "saf"); return o.toString();
+            } catch (Exception e) { try { JSONObject o = new JSONObject(); o.put("configured", false); o.put("error", String.valueOf(e.getMessage())); return o.toString(); } catch (Exception ignored) { return "{\"configured\":false}"; } }
+        }
+        @JavascriptInterface public void folderPick() {
+            runOnUiThread(new Runnable() { @Override public void run() {
+                Intent i = new Intent(Intent.ACTION_OPEN_DOCUMENT_TREE);
+                try { startActivityForResult(i, REQ_OPEN_TREE); } catch (Exception e) { Toast.makeText(MainActivity.this, "Не удалось открыть выбор папки: " + e.getMessage(), Toast.LENGTH_LONG).show(); }
+            }});
+        }
+        @JavascriptInterface public String folderList(String relPath) { if (isFileBackend()) return fileListJson(relPath == null ? "" : relPath); return folderListJson(relPath == null ? "" : relPath); }
+        @JavascriptInterface public String folderCreate(String relPath, String name) {
+            if (isFileBackend()) { try { File d = new File(fileForPath(relPath == null ? "" : relPath), name); boolean ok = d.exists() || d.mkdirs(); return okJson(ok, ok ? null : "Не удалось создать папку"); } catch (Exception e) { return okJson(false, e.getMessage()); } }
+            try { Uri parent = docForPath(relPath == null ? "" : relPath); Uri d = DocumentsContract.createDocument(getContentResolver(), parent, "vnd.android.document/directory", name); return okJson(d != null, d == null ? "Не удалось создать папку" : null); } catch (Exception e) { return okJson(false, e.getMessage()); }
+        }
+        @JavascriptInterface public String folderDelete(String relPath, String name) {
+            if (isFileBackend()) { try { deleteFileRecursive(new File(fileForPath(relPath == null ? "" : relPath), name)); return okJson(true, null); } catch (Exception e) { return okJson(false, e.getMessage()); } }
+            try { Uri parent = docForPath(relPath == null ? "" : relPath); Uri doc = findChildDoc(parent, name); if (doc == null) return okJson(false, "Не найдено"); deleteSafDoc(doc); return okJson(true, null); } catch (Exception e) { return okJson(false, e.getMessage()); }
+        }
+        @JavascriptInterface public String folderSaveText(String relPath, String fileName, String text) {
+            if (isFileBackend()) { try { File f = new File(fileForPath(relPath == null ? "" : relPath), fileName); FileOutputStream fos = new FileOutputStream(f); fos.write(text.getBytes("UTF-8")); fos.close(); return okJson(true, null); } catch (Exception e) { return okJson(false, e.getMessage()); } }
+            try { Uri parent = docForPath(relPath == null ? "" : relPath); writeSafFile(parent, fileName, mimeForName(fileName), text.getBytes("UTF-8")); return okJson(true, null); } catch (Exception e) { return okJson(false, e.getMessage()); }
+        }
+        @JavascriptInterface public String folderReadText(String relPath, String name) {
+            try {
+                String text;
+                if (isFileBackend()) {
+                    File f = new File(fileForPath(relPath == null ? "" : relPath), name);
+                    byte[] bytes = java.nio.file.Files.readAllBytes(f.toPath());
+                    if (bytes.length > 5000000) throw new Exception("файл слишком большой");
+                    text = new String(bytes, "UTF-8");
+                } else {
+                    Uri parent = docForPath(relPath == null ? "" : relPath); Uri doc = findChildDoc(parent, name); if (doc == null) return okJson(false, "Файл не найден");
+                    text = readDocText(doc);
+                }
+                JSONObject o = new JSONObject(); o.put("ok", true); o.put("text", text); o.put("name", name); return o.toString();
+            } catch (Exception e) { return okJson(false, e.getMessage()); }
+        }
+        @JavascriptInterface public void folderShare(String relPath, final String name) {
+            runOnUiThread(new Runnable() { @Override public void run() {
+                try {
+                    if (isFileBackend()) {
+                        File f = new File(fileForPath(relPath == null ? "" : relPath), name);
+                        File dir = new File(getCacheDir(), "shared"); dir.mkdirs();
+                        String safe = name.replace('/', '_').replace('\\', '_');
+                        File cf = new File(dir, safe);
+                        java.io.InputStream in = new java.io.FileInputStream(f); FileOutputStream out = new FileOutputStream(cf);
+                        byte[] buf = new byte[8192]; int n; while ((n = in.read(buf)) > 0) out.write(buf, 0, n); in.close(); out.close();
+                        Uri uri = Uri.parse("content://com.ngo.workjournal.fileprovider/shared/" + safe);
+                        Intent i = new Intent(Intent.ACTION_SEND); i.setType(mimeForName(name)); i.putExtra(Intent.EXTRA_STREAM, uri); i.putExtra(Intent.EXTRA_SUBJECT, safe); i.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+                        startActivity(Intent.createChooser(i, "Отправить файл"));
+                    } else {
+                        Uri parent = docForPath(relPath == null ? "" : relPath); Uri doc = findChildDoc(parent, name); if (doc == null) { Toast.makeText(MainActivity.this, "Файл не найден", Toast.LENGTH_LONG).show(); return; }
+                        Intent i = new Intent(Intent.ACTION_SEND); i.setType(mimeForName(name)); i.putExtra(Intent.EXTRA_STREAM, doc); i.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+                        startActivity(Intent.createChooser(i, "Отправить файл"));
+                    }
+                } catch (Exception e) { Toast.makeText(MainActivity.this, "Не удалось отправить файл: " + e.getMessage(), Toast.LENGTH_LONG).show(); }
+            }});
+        }
+        @JavascriptInterface public void saveTextFile(String name, String text) { try { launchCreateDocument(name, "application/json", text.getBytes("UTF-8")); } catch (Exception e) { toast("Не удалось сохранить: " + e.getMessage()); } }
+        @JavascriptInterface public void openTextFile() {
+            runOnUiThread(new Runnable() { @Override public void run() {
+                Intent i = new Intent(Intent.ACTION_OPEN_DOCUMENT);
+                i.addCategory(Intent.CATEGORY_OPENABLE);
+                i.setType("*/*");
+                try { startActivityForResult(i, REQ_OPEN_DOC); } catch (Exception e) { Toast.makeText(MainActivity.this, "Не удалось открыть выбор файла: " + e.getMessage(), Toast.LENGTH_LONG).show(); }
+            }});
         }
 
         /* ===== Обновления программы из релизов GitHub =====

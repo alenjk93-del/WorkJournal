@@ -201,11 +201,106 @@
       perHour: (sum > 0 && minutes > 0) ? sum / (minutes / 60) : null };
   }
 
+  // Даты объекта (1.3.0): все даты дней его работ; если дней нет —
+  // дата создания объекта (createdDate, ставится при создании с 1.3.0).
+  function objectDates(obj) {
+    var seen = {}, out = [];
+    (obj && obj.works || []).forEach(function (w) {
+      (w.days || []).forEach(function (d) {
+        if (d.date && !seen[d.date]) { seen[d.date] = 1; out.push(d.date); }
+      });
+    });
+    out.sort();
+    if (!out.length && obj && obj.createdDate) out.push(obj.createdDate);
+    return out;
+  }
+  function objectLastDate(obj) {
+    var ds = objectDates(obj);
+    return ds.length ? ds[ds.length - 1] : '';
+  }
+  // Минуты объекта именно в указанную дату (для заголовка группы по дате).
+  function objectMinutesOnDate(obj, date) {
+    var mins = 0;
+    (obj && obj.works || []).forEach(function (w) {
+      (w.days || []).forEach(function (d) { if (d.date === date) mins += dayMinutes(d); });
+    });
+    return mins;
+  }
+  // Группировка объектов по датам посещения (1.3.0), как записи в журнале:
+  // объект попадает под каждую дату, в которую на нём работали;
+  // группы — новые сверху, объекты без даты — последней группой (date '').
+  function groupObjectsByDate(objects) {
+    var map = {}, order = [];
+    (objects || []).forEach(function (o) {
+      var ds = objectDates(o);
+      if (!ds.length) ds = [''];
+      ds.forEach(function (d) {
+        if (!map[d]) { map[d] = { date: d, objects: [] }; order.push(d); }
+        map[d].objects.push(o);
+      });
+    });
+    order.sort(function (a, b) { if (a === b) return 0; if (a === '') return 1; if (b === '') return -1; return a < b ? 1 : -1; });
+    return order.map(function (d) { return map[d]; });
+  }
+  // Текст объекта для поиска по ключевым словам (1.3.0).
+  function objectSearchText(obj) {
+    if (!obj) return '';
+    var parts = [displayAddress(obj), obj.address, obj.org, obj.city, obj.street,
+      obj.house, obj.building, obj.apartment, obj.customer, obj.intermediary];
+    (obj.works || []).forEach(function (w, wi) {
+      parts.push(workTitle(w, wi), w.title, w.type, w.desc, w.partner);
+      (w.days || []).forEach(function (d) { parts.push(d.date); });
+    });
+    return parts.filter(Boolean).join(' ').toLowerCase();
+  }
+  function matchesQuery(obj, query) {
+    var q = String(query || '').trim().toLowerCase();
+    if (!q) return true;
+    var text = objectSearchText(obj);
+    return q.split(/\s+/).every(function (word) { return text.indexOf(word) >= 0; });
+  }
+  // Фильтры списка объектов (1.3.0): по сумме за объект и по времени на объекте.
+  // sumMode: all|none|with|lt10000|b10000_50000|gt50000
+  // timeMode: all|none|lt60|b60_480|gt480 (минуты)
+  // sort: date|sumDesc|sumAsc|minutesDesc|minutesAsc
+  function filterObjects(objects, opts) {
+    opts = opts || {};
+    var sumMode = opts.sumMode || 'all', timeMode = opts.timeMode || 'all', sort = opts.sort || 'date';
+    var rows = (objects || []).filter(function (o) {
+      if (!matchesQuery(o, opts.query)) return false;
+      var t = objectTotals(o);
+      if (sumMode === 'none' && t.sum > 0) return false;
+      if (sumMode === 'with' && !(t.sum > 0)) return false;
+      if (sumMode === 'lt10000' && !(t.sum > 0 && t.sum < 10000)) return false;
+      if (sumMode === 'b10000_50000' && !(t.sum >= 10000 && t.sum <= 50000)) return false;
+      if (sumMode === 'gt50000' && !(t.sum > 50000)) return false;
+      if (timeMode === 'none' && t.minutes > 0) return false;
+      if (timeMode === 'lt60' && !(t.minutes > 0 && t.minutes < 60)) return false;
+      if (timeMode === 'b60_480' && !(t.minutes >= 60 && t.minutes <= 480)) return false;
+      if (timeMode === 'gt480' && !(t.minutes > 480)) return false;
+      return true;
+    });
+    rows.sort(function (a, b) {
+      var ta = objectTotals(a), tb = objectTotals(b);
+      if (sort === 'sumDesc') return tb.sum - ta.sum;
+      if (sort === 'sumAsc') return ta.sum - tb.sum;
+      if (sort === 'minutesDesc') return tb.minutes - ta.minutes;
+      if (sort === 'minutesAsc') return ta.minutes - tb.minutes;
+      var da = objectLastDate(a), db = objectLastDate(b);
+      if (da !== db) return da < db ? 1 : -1;
+      return tb.minutes - ta.minutes;
+    });
+    return rows;
+  }
+
   var api = { toMin: toMin, dayMinutes: dayMinutes, workMinutes: workMinutes, workDaysCount: workDaysCount,
     workRates: workRates, objectTotals: objectTotals, closeDate: closeDate, periodSummary: periodSummary,
     averageRate: averageRate, rating: rating, fmtHM: fmtHM, fmtMoney: fmtMoney,
     composeAddress: composeAddress, displayAddress: displayAddress, workTitle: workTitle,
-    deleteObject: deleteObject, deleteWork: deleteWork, deleteDay: deleteDay, catalogStats: catalogStats };
+    deleteObject: deleteObject, deleteWork: deleteWork, deleteDay: deleteDay, catalogStats: catalogStats,
+    objectDates: objectDates, objectLastDate: objectLastDate, objectMinutesOnDate: objectMinutesOnDate,
+    groupObjectsByDate: groupObjectsByDate, objectSearchText: objectSearchText,
+    matchesQuery: matchesQuery, filterObjects: filterObjects };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   root.JournalLogic = api;
 })(typeof window !== 'undefined' ? window : globalThis);
