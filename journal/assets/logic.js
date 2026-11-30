@@ -159,6 +159,7 @@
     if (idx < 0) return null;
     var removed = data.objects.splice(idx, 1)[0];
     if (data.running && data.running.objectId === objectId) data.running = null;
+    if (data.lastStop && data.lastStop.objectId === objectId) data.lastStop = null;
     return removed;
   }
   function deleteWork(data, objectId, workId) {
@@ -171,6 +172,7 @@
     if (idx < 0) return null;
     var removed = obj.works.splice(idx, 1)[0];
     if (data.running && data.running.objectId === objectId && data.running.workId === workId) data.running = null;
+    if (data.lastStop && data.lastStop.objectId === objectId && data.lastStop.workId === workId) data.lastStop = null;
     return removed;
   }
   function deleteDay(data, objectId, workId, dayId) {
@@ -183,7 +185,9 @@
     var idx = -1;
     for (var k = 0; k < work.days.length; k++) if (work.days[k].id === dayId) { idx = k; break; }
     if (idx < 0) return null;
-    return work.days.splice(idx, 1)[0];
+    var removed = work.days.splice(idx, 1)[0];
+    if (data.lastStop && data.lastStop.dayId === dayId) data.lastStop = null;
+    return removed;
   }
 
 
