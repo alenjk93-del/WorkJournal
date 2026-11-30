@@ -54,7 +54,7 @@ label{font-size:13px;color:var(--muted);display:block;margin-top:8px}
 .themeopt{display:flex;align-items:center;gap:10px;width:100%;text-align:left}
 .sw{width:34px;height:34px;border-radius:10px;border:1px solid var(--border);flex:none}
 </style></head><body>
-<div class="top"><button class="back" id="backBtn" onclick="goBack()">‹</button><div class="title" id="topTitle">Журнал работ</div><div class="ver" id="upd-ver">1.1.2</div></div>
+<div class="top"><button class="back" id="backBtn" onclick="goBack()">‹</button><div class="title" id="topTitle">Журнал работ</div><div class="ver" id="upd-ver">1.2.0</div></div>
 <div class="wrap">
 <div class="view" id="viewToday"></div>
 <div class="view" id="viewObjects"></div>
@@ -63,6 +63,8 @@ label{font-size:13px;color:var(--muted);display:block;margin-top:8px}
 <div class="view" id="viewMonth"></div>
 <div class="view" id="viewCharts"></div>
 <div class="view" id="viewSettings"></div>
+<div class="view" id="viewCatalog"></div>
+<div class="view" id="viewForeign"></div>
 </div>
 <div class="nav" id="bottomNav">
 <button data-v="today" onclick="show('today')">Сегодня</button>
@@ -80,7 +82,7 @@ var TYPES=['Основной','Доделка','Переделка','Подра�
 var WD=['воскресенье','понедельник','вторник','среда','четверг','пятница','суббота'];
 var MN=['январь','февраль','март','апрель','май','июнь','июль','август','сентябрь','октябрь','ноябрь','декабрь'];
 var data=load();
-var nav={view:'today',objectId:null,workId:null,period:'month'};
+var nav={view:'today',objectId:null,workId:null,period:'month',foreignId:null,foreignTab:'objects'};
 function load(){try{var d=JSON.parse(localStorage.getItem(KEY));if(d&&d.objects)return d;}catch(e){}return{objects:[],running:null,settings:{theme:'soft'}};}
 function save(){localStorage.setItem(KEY,JSON.stringify(data));}
 function uid(){return'id'+Date.now().toString(36)+Math.random().toString(36).slice(2,7);}
@@ -100,11 +102,13 @@ function show(v){nav.view=v;render();}
 function goBack(){
   if(nav.view==='work'){nav.view='object';render();return;}
   if(nav.view==='object'){nav.view='objects';render();return;}
+  if(nav.view==='foreign'){nav.view='catalog';render();return;}
+  if(nav.view==='catalog'){nav.view='settings';render();return;}
   if(nav.view!=='today'){nav.view='today';render();return;}
 }
 window.handleAndroidBack=function(){
   if(document.getElementById('modal').classList.contains('open')){closeModal();return true;}
-  if(nav.view==='work'||nav.view==='object'||nav.view!=='today'){goBack();return true;}
+  if(nav.view==='work'||nav.view==='object'||nav.view==='foreign'||nav.view==='catalog'||nav.view!=='today'){goBack();return true;}
   return false;
 };
 function openModal(html){document.getElementById('sheet').innerHTML=html;document.getElementById('modal').classList.add('open');}
@@ -114,11 +118,11 @@ function showText(title,text){openModal('<h3>'+esc(title)+'</h3><textarea rows="
 function val(id){var e=document.getElementById(id);return e?e.value.trim():'';}
 
 function render(){
-  var titles={today:'Журнал работ',objects:'Объекты',object:'Объект',work:'Работа',month:'Месяц и год',charts:'Графики',settings:'Настройки'};
+  var titles={today:'Журнал работ',objects:'Объекты',object:'Объект',work:'Работа',month:'Месяц и год',charts:'Графики',settings:'Настройки',catalog:'Каталог журналов',foreign:'Чужой журнал'};
   document.getElementById('topTitle').textContent=titles[nav.view]||'Журнал работ';
   document.getElementById('backBtn').style.visibility=(nav.view==='today')?'hidden':'visible';
-  ['Today','Objects','Object','Work','Month','Charts','Settings'].forEach(function(n){document.getElementById('view'+n).classList.remove('active');});
-  var map={today:'viewToday',objects:'viewObjects',object:'viewObject',work:'viewWork',month:'viewMonth',charts:'viewCharts',settings:'viewSettings'};
+  ['Today','Objects','Object','Work','Month','Charts','Settings','Catalog','Foreign'].forEach(function(n){document.getElementById('view'+n).classList.remove('active');});
+  var map={today:'viewToday',objects:'viewObjects',object:'viewObject',work:'viewWork',month:'viewMonth',charts:'viewCharts',settings:'viewSettings',catalog:'viewCatalog',foreign:'viewForeign'};
   document.getElementById(map[nav.view]).classList.add('active');
   document.querySelectorAll('#bottomNav button').forEach(function(b){
     var v=b.getAttribute('data-v');b.classList.toggle('on',v===nav.view||(v==='objects'&&(nav.view==='object'||nav.view==='work')));
@@ -130,6 +134,8 @@ function render(){
   if(nav.view==='month')renderMonth();
   if(nav.view==='charts')renderCharts();
   if(nav.view==='settings')renderSettings();
+  if(nav.view==='catalog')renderCatalog();
+  if(nav.view==='foreign')renderForeign();
 }
 
 /* ---------- СЕГОДНЯ ---------- */
@@ -362,11 +368,100 @@ function renderCharts(){
   el.innerHTML=h;
 }
 
+
+/* ---------- КАТАЛОГ ЖУРНАЛОВ ---------- */
+var CATKEY='workjournal_catalog_v1';
+function loadCat(){try{var c=JSON.parse(localStorage.getItem(CATKEY));if(c&&c.entries)return c;}catch(e){}return{entries:[]};}
+function saveCat(){localStorage.setItem(CATKEY,JSON.stringify(cat));}
+var cat=loadCat();
+function deepCopy(x){return JSON.parse(JSON.stringify(x));}
+function nowStamp(){var d=new Date();return d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate())+' '+pad(d.getHours())+':'+pad(d.getMinutes());}
+function snapshotOwn(name,source){
+  var e={id:uid(),name:name||('Мой журнал '+nowStamp()),created:nowStamp(),source:source||'own',data:{objects:deepCopy(data.objects)}};
+  cat.entries.unshift(e);saveCat();return e;
+}
+function renderCatalog(){
+  var el=document.getElementById('viewCatalog');var h='';
+  h+='<div class="card"><div class="name">Мой журнал</div><div class="small">Сохрани копию в каталог — если программа или телефон потеряются, журнал можно вернуть из копии. Экспорт наружу — кнопкой «Поделиться» у записи каталога.</div>';
+  h+='<button class="btn green" onclick="snapshotForm()">Сохранить мой журнал в каталог</button>';
+  h+='<button class="btn grey" onclick="importCatForm()">Импорт журнала в каталог</button></div>';
+  if(!cat.entries.length)h+='<div class="empty">Каталог пока пустой.</div>';
+  cat.entries.forEach(function(e){
+    var st=L.catalogStats(e.data);
+    h+='<div class="card"><div class="row"><span class="name">'+esc(e.name)+'</span><span class="pill">'+(e.source==='own'?'мой':'импорт')+'</span></div>';
+    h+='<div class="small">'+esc(e.created)+' · объектов: '+st.objects+' · работ: '+st.works+' · '+L.fmtHM(st.minutes)+(st.sum?' · '+L.fmtMoney(st.sum):'')+'</div>';
+    h+='<div class="grid" style="margin-top:8px"><button class="btn smallbtn" onclick="openForeign(\''+e.id+'\')">Просмотр</button><button class="btn grey smallbtn" onclick="shareEntry(\''+e.id+'\')">Поделиться</button><button class="btn grey smallbtn" onclick="restoreForm(\''+e.id+'\')">Сделать основным</button><button class="btn red smallbtn" onclick="delEntryForm(\''+e.id+'\')">Удалить</button></div></div>';
+  });
+  el.innerHTML=h;
+}
+function snapshotForm(){openModal('<h3>Сохранить в каталог</h3><label>Название копии</label><input id="snName" value="Мой журнал '+nowStamp()+'"><button class="btn green" onclick="doSnapshot()">Сохранить</button><button class="btn grey" onclick="closeModal()">Отмена</button>');}
+function doSnapshot(){snapshotOwn(val('snName')||null,'own');closeModal();toast('Сохранено в каталог');render();}
+function importCatForm(){openModal('<h3>Импорт в каталог</h3><label>Название журнала</label><input id="icName" placeholder="Например: Журнал брата"><label>Текст журнала (бэкап)</label><textarea id="icText" rows="8"></textarea><button class="btn" onclick="doImportCat()">Импортировать в каталог</button><button class="btn grey" onclick="closeModal()">Отмена</button>');}
+function doImportCat(){
+  try{var d=JSON.parse(val('icText'));if(!d||!d.objects)throw 0;
+    cat.entries.unshift({id:uid(),name:val('icName')||('Импорт '+nowStamp()),created:nowStamp(),source:'import',data:{objects:d.objects}});saveCat();closeModal();toast('Добавлено в каталог');render();}
+  catch(e){toast('Не получилось: проверь текст журнала');}
+}
+function findEntry(id){return cat.entries.find(function(e){return e.id===id;});}
+function shareEntry(id){var e=findEntry(id);if(e)share(JSON.stringify(e.data));}
+function restoreForm(id){
+  var e=findEntry(id);if(!e)return;
+  openModal('<h3>Сделать основным?</h3><div class="small">Текущий журнал будет заменён журналом «'+esc(e.name)+'». Перед заменой текущий журнал сам сохранится в каталог как автосохранение.</div><button class="btn green" onclick="doRestore(\''+id+'\')">Да, заменить</button><button class="btn grey" onclick="closeModal()">Отмена</button>');
+}
+function doRestore(id){
+  var e=findEntry(id);if(!e)return;
+  snapshotOwn('Автосохранение перед восстановлением '+nowStamp(),'own');
+  data.objects=deepCopy(e.data.objects);data.running=null;save();closeModal();toast('Журнал восстановлен');nav.view='today';render();
+}
+function delEntryForm(id){
+  var e=findEntry(id);if(!e)return;
+  openModal('<h3>Удалить из каталога?</h3><div class="small">«'+esc(e.name)+'» будет удалён из каталога без возврата. Основной журнал не трогается.</div><button class="btn red" onclick="doDelEntry(\''+id+'\')">Удалить</button><button class="btn grey" onclick="closeModal()">Отмена</button>');
+}
+function doDelEntry(id){cat.entries=cat.entries.filter(function(e){return e.id!==id;});saveCat();closeModal();render();}
+function openForeign(id){nav.foreignId=id;nav.foreignTab='objects';nav.view='foreign';render();}
+function renderForeign(){
+  var e=findEntry(nav.foreignId);if(!e){nav.view='catalog';render();return;}
+  var fd=e.data;var st=L.catalogStats(fd);var h='';
+  h+='<div class="card"><div class="name">'+esc(e.name)+'</div><div class="small">'+esc(e.created)+' · просмотр без изменений</div>';
+  h+='<div class="grid" style="margin-top:8px"><div class="card"><div class="small">Объектов</div><div class="big">'+st.objects+'</div></div><div class="card"><div class="small">Часов всего</div><div class="big">'+L.fmtHM(st.minutes)+'</div></div><div class="card"><div class="small">Заработано</div><div class="big">'+L.fmtMoney(st.sum)+'</div></div><div class="card"><div class="small">Средняя ставка</div><div class="big">'+L.fmtMoney(st.perHour)+'/час</div></div></div></div>';
+  h+='<div class="seg"><button class="'+(nav.foreignTab==='objects'?'on':'')+'" onclick="nav.foreignTab=\'objects\';render()">Объекты</button><button class="'+(nav.foreignTab==='month'?'on':'')+'" onclick="nav.foreignTab=\'month\';render()">Месяц</button><button class="'+(nav.foreignTab==='charts'?'on':'')+'" onclick="nav.foreignTab=\'charts\';render()">Графики</button></div>';
+  if(nav.foreignTab==='objects'){
+    if(!fd.objects.length)h+='<div class="empty">Объектов нет.</div>';
+    fd.objects.forEach(function(o){
+      var t=L.objectTotals(o);
+      h+='<div class="card"><div class="name">'+esc(L.displayAddress(o))+'</div><div class="small">'+esc(o.customer||'')+(o.intermediary?' · '+esc(o.intermediary):'')+'</div><div class="row small" style="margin-top:5px"><span>Работ: '+o.works.length+' · '+L.fmtHM(t.minutes)+'</span>'+(t.sum?'<b>'+L.fmtMoney(t.sum)+(t.perHour?' · '+L.fmtMoney(t.perHour)+'/час':'')+'</b>':'<span>без суммы</span>')+'</div></div>';
+    });
+  }
+  if(nav.foreignTab==='month'){
+    var rows=L.periodSummary(fd,'month').slice().reverse();
+    if(!rows.length)h+='<div class="empty">Закрытых работ нет.</div>';
+    rows.forEach(function(p2){
+      h+='<div class="card"><div class="name">'+esc(MN[+p2.key.slice(5,7)-1]+' '+p2.key.slice(0,4))+'</div><div class="row small"><span>Заработано</span><b>'+L.fmtMoney(p2.sum)+'</b></div><div class="row small"><span>Часов</span><span>'+L.fmtHM(p2.minutes)+'</span></div><div class="row small"><span>В день / в час</span><b>'+L.fmtMoney(p2.perDay)+' / '+L.fmtMoney(p2.perHour)+'</b></div></div>';
+    });
+  }
+  if(nav.foreignTab==='charts'){
+    var months=L.periodSummary(fd,'month');
+    h+='<div class="card"><div class="name">Заработок по месяцам</div>';
+    if(!months.length)h+='<div class="small">Нет данных.</div>';
+    else{var mx=Math.max.apply(null,months.map(function(m){return m.sum;}))||1;
+      h+='<div class="bars">'+months.map(function(m){return'<i style="height:'+Math.max(3,Math.round(m.sum/mx*100))+'%"></i>';}).join('')+'</div>';
+      h+='<div class="barlab">'+months.map(function(m){return'<span>'+m.key.slice(5,7)+'.'+m.key.slice(2,4)+'</span>';}).join('')+'</div>';}
+    h+='</div><div class="card"><div class="name">₽/час по работам</div>';
+    var rat=L.rating(fd);var avg=L.averageRate(fd);
+    if(!rat.length)h+='<div class="small">Нет закрытых работ.</div>';
+    else{var mx2=rat[0].perHour||1;rat.forEach(function(r){var low=avg&&r.perHour<avg;h+='<div class="small" style="color:var(--text)">'+esc(r.object)+' — '+esc(r.title)+'<br><b>'+L.fmtMoney(r.perHour)+'/час</b> · '+L.fmtMoney(r.perDay)+'/день</div><div class="hbar'+(low?' low':'')+'" style="width:'+Math.max(4,Math.round(r.perHour/mx2*100))+'%"></div>';});}
+    h+='</div>';
+  }
+  h+='<button class="btn grey" onclick="show(\'catalog\')">‹ Назад в каталог</button>';
+  document.getElementById('viewForeign').innerHTML=h;
+}
+
 /* ---------- НАСТРОЙКИ ---------- */
 function renderSettings(){
   var th=data.settings.theme||'soft';
   function opt(id,name,desc,sw){return'<button class="btn grey themeopt" onclick="setTheme(\''+id+'\')"><span class="sw" style="background:'+sw+'"></span><span><b>'+name+'</b><br><span class="small">'+desc+'</span></span>'+(th===id?'<span style="margin-left:auto">✓</span>':'')+'</button>';}
-  var h='<div class="card"><div class="name">Тема оформления</div>';
+  var h='<div class="card"><div class="name">Каталог журналов</div><div class="small">Сохраняй копии своего журнала, импортируй чужие журналы и смотри их отдельно — свой журнал при этом не трогается.</div><button class="btn" onclick="show(\'catalog\')">Открыть каталог</button></div>';
+  h+='<div class="card"><div class="name">Тема оформления</div>';
   h+=opt('light','Светлая','Обычная светлая тема','#f4f6f8');
   h+=opt('dark','Тёмная','Для вечера и тёмных помещений','#1c242e');
   h+=opt('soft','Мягкая','Тёплый бумажный фон, не давит на глаз','#f3efe6');
@@ -398,7 +493,7 @@ function updHasBridge(){try{return typeof Android!=='undefined'&&Android&&!!Andr
 function updEnabled(){try{var v=localStorage.getItem('workjournal_upd_enabled');return v===null?true:v==='1';}catch(e){return true;}}
 function updSetEnabled(v){try{localStorage.setItem('workjournal_upd_enabled',v?'1':'0');}catch(e){}}
 var updInstalled=null,updCandidate=null,updStatus='idle',updAutoDone=false,updAutoPending=false,updProgress=null,updStatusText='';
-function updLoadInstalled(){try{if(updHasBridge())updInstalled=JSON.parse(Android.updVersion());}catch(e){}try{var b=document.getElementById('upd-ver');if(b)b.textContent=(updInstalled&&updInstalled.name)?updInstalled.name:'1.1.2';}catch(e){}}
+function updLoadInstalled(){try{if(updHasBridge())updInstalled=JSON.parse(Android.updVersion());}catch(e){}try{var b=document.getElementById('upd-ver');if(b)b.textContent=(updInstalled&&updInstalled.name)?updInstalled.name:'1.2.0';}catch(e){}}
 function updEnsureOv(){var ov=document.getElementById('upd-ov');if(ov)return ov;ov=document.createElement('div');ov.id='upd-ov';ov.style.cssText='position:fixed;inset:0;z-index:200;background:rgba(15,23,42,.55);display:none;align-items:center;justify-content:center;padding:20px;';ov.innerHTML='<div id="upd-box" style="background:#fff;color:#0f172a;border-radius:16px;max-width:420px;width:100%;padding:20px;box-shadow:0 10px 30px rgba(0,0,0,.35);"></div>';ov.addEventListener('click',function(e){if(e.target===ov)updClose();});document.body.appendChild(ov);return ov;}
 function updClose(){var ov=document.getElementById('upd-ov');if(ov)ov.style.display='none';if(updStatus==='downloading')updStatus='idle';}
 function updEsc(s){return String(s==null?'':s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');}

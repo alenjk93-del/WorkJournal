@@ -186,11 +186,26 @@
     return work.days.splice(idx, 1)[0];
   }
 
+
+  // Сводка журнала целиком (для каталога и просмотра чужих журналов).
+  function catalogStats(data) {
+    var objects = 0, works = 0, days = 0, sum = 0, minutes = 0, closed = 0;
+    (data && data.objects || []).forEach(function (o) {
+      objects++;
+      (o.works || []).forEach(function (w) {
+        works++; days += workDaysCount(w); minutes += workMinutes(w);
+        if (typeof w.sum === 'number' && w.sum > 0) { sum += w.sum; closed++; }
+      });
+    });
+    return { objects: objects, works: works, days: days, sum: sum, minutes: minutes, closedWorks: closed,
+      perHour: (sum > 0 && minutes > 0) ? sum / (minutes / 60) : null };
+  }
+
   var api = { toMin: toMin, dayMinutes: dayMinutes, workMinutes: workMinutes, workDaysCount: workDaysCount,
     workRates: workRates, objectTotals: objectTotals, closeDate: closeDate, periodSummary: periodSummary,
     averageRate: averageRate, rating: rating, fmtHM: fmtHM, fmtMoney: fmtMoney,
     composeAddress: composeAddress, displayAddress: displayAddress, workTitle: workTitle,
-    deleteObject: deleteObject, deleteWork: deleteWork, deleteDay: deleteDay };
+    deleteObject: deleteObject, deleteWork: deleteWork, deleteDay: deleteDay, catalogStats: catalogStats };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   root.JournalLogic = api;
 })(typeof window !== 'undefined' ? window : globalThis);
