@@ -20,6 +20,7 @@ public class ShareProvider extends ContentProvider {
     @Override public String getType(Uri uri) {
         String n = uri.getLastPathSegment();
         if (n != null && n.endsWith(".apk")) return "application/vnd.android.package-archive";
+        if (n != null && n.endsWith(".wj")) return "application/vnd.workjournal";
         if (n != null && n.endsWith(".json")) return "application/json";
         if (n != null && n.endsWith(".txt")) return "text/plain";
         return "application/octet-stream";

@@ -1,8 +1,8 @@
 # Журнал работ — инструкция по сборке и обновлениям
 
 ## Что это
-Android-приложение «Журнал работ» 1.4.0 (пакет `com.ngo.workjournal`,
-versionCode 7). Замена Excel-журнала hs10 (идея оттуда, история НЕ
+Android-приложение «Журнал работ» 1.4.1 (пакет `com.ngo.workjournal`,
+versionCode 8). Замена Excel-журнала hs10 (идея оттуда, история НЕ
 импортируется — старт с нуля). Учёт рабочего времени и заработка:
 Объект (адрес по частям — организация, город, улица, дом, корпус,
 квартира, все поля необязательные; заказчик, посредник) → Работы внутри объекта (как
@@ -55,7 +55,7 @@ versionCode 7). Замена Excel-журнала hs10 (идея оттуда, �
 - Пароль keystore лежит в файле `.ks-pass` рядом с этим README
   (chmod 600, читается из него в `build.sh`). Пароль нельзя терять:
   без него следующее обновление не установится поверх, только с удалением.
-- Следующая версия: versionCode НЕ ниже 8, тот же пакет и тот же keystore.
+- Следующая версия: versionCode НЕ ниже 9, тот же пакет и тот же keystore.
 
 ## GitHub и обновления
 - Отдельный публичный репозиторий: https://github.com/alenjk93-del/WorkJournal
@@ -77,7 +77,7 @@ bash build.sh
 Инструменты (как у «Дневника оценок», без Gradle): JDK
 `~/workspace/tools/jdk-17.0.21.0.2+1`, Android SDK
 `~/workspace/tools/android-sdk`, build-tools 34.0.0, платформа
-android-34. Выход: `~/workspace/your_files/WorkJournal-v1.4.0.apk`.
+android-34. Выход: `~/workspace/your_files/WorkJournal-v1.4.1.apk`.
 Тесты: `node tests/test-logic.js`.
 
 ## 1.0.0 (2026-11-28)
@@ -271,3 +271,33 @@ android-34. Выход: `~/workspace/your_files/WorkJournal-v1.4.0.apk`.
   «Закончил работу» → «Продолжить работу» с подтверждением и
   временем без перерыва, обновление 1.3.0 → 1.4.0 из GitHub Releases.
 - Следующая версия — versionCode не ниже 8.
+
+## 1.4.1 (2026-11-30)
+- Свой формат файлов журнала .wj по выбору пользователя (2026-11-30,
+  из предложенных .workjournal / .journal / .wj / оставить .json):
+  все новые файлы экспорта, автосохранения в папке каталога
+  («Журнал работ.wj») и ручных копий — с расширением .wj; внутри
+  тот же JSON; старые файлы .json по-прежнему читаются импортом и
+  папкой каталога, при импорте расширение .wj/.json срезается из
+  названия записи. MIME: application/vnd.workjournal для .wj
+  (MainActivity.mimeForName, ShareProvider, saveTextFile по имени).
+- Открытие файла .wj тапом по файлу (как .smetabook в Смета PRO):
+  в AndroidManifest у MainActivity (singleTop) — VIEW-фильтры на
+  .wj (file без типа / file */* / file octet-stream / content с
+  нашим MIME / content octet-stream / content json / content */*
+  по пути) и SEND-фильтры; captureJournalIntent читает только URI
+  из интента (file через FileInputStream, content через
+  ContentResolver, лимит 5 МБ), deliverJournalToWebView отдаёт
+  текст в JS __fileOpened после загрузки страницы — файл проверяется
+  как журнал и добавляется в каталог журналов, свой журнал не
+  трогается; не-журнал отклоняется тостом.
+- versionCode 8, versionName 1.4.1, тот же ключ journal (отпечаток
+  тот же A9:47:69:9D:…:E8:4B) — ставится поверх 1.3.0/1.4.0, данные целы.
+- Проверено: Node-тесты 81/81; синтаксис index.html (node), ссылок
+  на «Журнал работ.json» не осталось; apksigner v2+v3, отпечаток
+  совпадает; aapt2 badging: com.ngo.workjournal, versionCode 8, 1.4.1.
+- SHA-256 APK: `bd7d2f36e09684da8bb799145050efb8d1d61234e901eae460bdf0d6034fab57`, 126 КБ.
+- Установка на телефоне НЕ проверена — пользователь первый
+  проверяющий: обновление из GitHub Releases, файл .wj в папке
+  каталога, открытие .wj тапом по файлу, старый .json импортируется.
+- Следующая версия — versionCode не ниже 9.
