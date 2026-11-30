@@ -116,5 +116,15 @@ eq('sort sumDesc first', L.filterObjects(gdata, {sort:'sumDesc'})[0].id, 'g2');
 eq('sort minutesDesc first', L.filterObjects(gdata, {sort:'minutesDesc'})[0].id, 'g1');
 eq('sort date first is newest', L.filterObjects(gdata, {sort:'date'})[0].id, 'g1');
 eq('filter empty input', L.filterObjects([], {query:'x'}).length, 0);
+
+// lastStop cleared by deletes (1.4.0, «Продолжить работу»)
+const ls1 = {lastStop:{objectId:'o1',workId:'w1',dayId:'d1'}, objects:[{id:'o1',works:[{id:'w1',days:[{id:'d1',date:'2026-11-30',start:'09:00',end:'13:00'}]}]}]};
+L.deleteDay(ls1,'o1','w1','d1'); eq('del stopped day clears lastStop', ls1.lastStop, null);
+const ls2 = {lastStop:{objectId:'o1',workId:'w1',dayId:'d1'}, objects:[{id:'o1',works:[{id:'w1',days:[]},{id:'w2',days:[]}]}]};
+L.deleteWork(ls2,'o1','w2'); eq('del other work keeps lastStop', ls2.lastStop.dayId, 'd1');
+L.deleteWork(ls2,'o1','w1'); eq('del stopped work clears lastStop', ls2.lastStop, null);
+const ls3 = {lastStop:{objectId:'o1',workId:'w1',dayId:'d1'}, objects:[{id:'o1',works:[]},{id:'o2',works:[]}]};
+L.deleteObject(ls3,'o2'); eq('del other object keeps lastStop', ls3.lastStop.dayId, 'd1');
+L.deleteObject(ls3,'o1'); eq('del stopped object clears lastStop', ls3.lastStop, null);
 console.log(`TESTS ${pass}/${pass+fail} passed`);
 process.exit(fail ? 1 : 0);

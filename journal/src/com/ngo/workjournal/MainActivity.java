@@ -16,6 +16,7 @@ import android.webkit.ValueCallback;
 import android.webkit.WebChromeClient;
 import android.webkit.WebSettings;
 import android.webkit.WebView;
+import android.webkit.WebViewClient;
 import android.widget.Toast;
 import java.io.ByteArrayOutputStream;
 import java.io.File;
@@ -47,6 +48,9 @@ public class MainActivity extends Activity {
     private static final int REQ_OPEN_DOC = 1003;
     private byte[] pendingSaveBytes;
     private String pendingSaveName;
+    private String pendingJournalText;
+    private String pendingJournalName;
+    private boolean pageLoaded;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -64,7 +68,73 @@ public class MainActivity extends Activity {
         ws.setUseWideViewPort(true);
         webView.addJavascriptInterface(new JournalBridge(), "Android");
         webView.setWebChromeClient(new WebChromeClient());
+        webView.setWebViewClient(new WebViewClient() {
+            @Override public void onPageFinished(WebView view, String url) {
+                pageLoaded = true;
+                deliverJournalToWebView();
+            }
+        });
+        captureJournalIntent(getIntent());
         webView.loadUrl("file:///android_asset/index.html");
+    }
+
+    @Override
+    protected void onNewIntent(Intent intent) {
+        super.onNewIntent(intent);
+        setIntent(intent);
+        captureJournalIntent(intent);
+        deliverJournalToWebView();
+    }
+
+    // Файл .wj, открытый тапом в проводнике или через «Поделиться»:
+    // читаем только этот URI, текст отдаём в JS, где он проверяется
+    // как журнал и добавляется в каталог журналов (свой журнал не
+    // трогается). Не-журнал отклоняется тостом.
+    private void captureJournalIntent(Intent intent) {
+        try {
+            if (intent == null) return;
+            Uri data = intent.getData();
+            if (data == null && Intent.ACTION_SEND.equals(intent.getAction())) {
+                android.os.Parcelable extra = intent.getParcelableExtra(Intent.EXTRA_STREAM);
+                if (extra instanceof Uri) data = (Uri) extra;
+            }
+            if (data == null) return;
+            if (!Intent.ACTION_VIEW.equals(intent.getAction()) && !Intent.ACTION_SEND.equals(intent.getAction())) return;
+            java.io.InputStream in = null;
+            try {
+                try {
+                    if ("file".equals(data.getScheme())) in = new java.io.FileInputStream(new File(data.getPath()));
+                    else in = getContentResolver().openInputStream(data);
+                } catch (Exception e) {
+                    try { in = getContentResolver().openInputStream(data); } catch (Exception ignored) {}
+                }
+                if (in == null) {
+                    Toast.makeText(this, "Не удалось прочитать файл журнала", Toast.LENGTH_LONG).show();
+                    return;
+                }
+                ByteArrayOutputStream bos = new ByteArrayOutputStream();
+                byte[] buf = new byte[8192]; int n;
+                while ((n = in.read(buf)) > 0) { bos.write(buf, 0, n); if (bos.size() > 5000000) break; }
+                String text = bos.toString("UTF-8");
+                if (text != null && text.length() > 0 && text.length() < 5000000) {
+                    pendingJournalText = text;
+                    String nm = null;
+                    try { nm = docDisplayName(data); } catch (Exception ignored) {}
+                    if (nm == null || nm.isEmpty()) nm = data.getLastPathSegment();
+                    pendingJournalName = nm == null ? "Журнал.wj" : nm;
+                } else Toast.makeText(this, "Файл журнала пустой или слишком большой", Toast.LENGTH_LONG).show();
+            } finally {
+                if (in != null) try { in.close(); } catch (Exception ignored) {}
+            }
+        } catch (Exception e) {
+            try { Toast.makeText(this, "Не удалось прочитать файл журнала", Toast.LENGTH_LONG).show(); } catch (Exception ignored) {}
+        }
+    }
+    private void deliverJournalToWebView() {
+        if (!pageLoaded || pendingJournalText == null || webView == null) return;
+        final String js = "window.__fileOpened && window.__fileOpened(" + JSONObject.quote(pendingJournalText) + "," + JSONObject.quote(pendingJournalName == null ? "" : pendingJournalName) + ")";
+        pendingJournalText = null; pendingJournalName = null;
+        runOnUiThread(new Runnable() { @Override public void run() { if (webView != null) webView.evaluateJavascript(js, null); } });
     }
 
     @Override
@@ -169,6 +239,7 @@ public class MainActivity extends Activity {
         try { JSONObject o = new JSONObject(); o.put("ok", ok); if (!ok) o.put("error", err == null ? "" : err); return o.toString(); } catch (Exception e) { return "{\"ok\":false}"; }
     }
     private String mimeForName(String name) {
+        if (name.endsWith(".wj")) return "application/vnd.workjournal";
         if (name.endsWith(".json")) return "application/json";
         if (name.endsWith(".txt")) return "text/plain";
         return "application/octet-stream";
@@ -422,7 +493,7 @@ public class MainActivity extends Activity {
                 } catch (Exception e) { Toast.makeText(MainActivity.this, "Не удалось отправить файл: " + e.getMessage(), Toast.LENGTH_LONG).show(); }
             }});
         }
-        @JavascriptInterface public void saveTextFile(String name, String text) { try { launchCreateDocument(name, "application/json", text.getBytes("UTF-8")); } catch (Exception e) { toast("Не удалось сохранить: " + e.getMessage()); } }
+        @JavascriptInterface public void saveTextFile(String name, String text) { try { launchCreateDocument(name, mimeForName(name), text.getBytes("UTF-8")); } catch (Exception e) { toast("Не удалось сохранить: " + e.getMessage()); } }
         @JavascriptInterface public void openTextFile() {
             runOnUiThread(new Runnable() { @Override public void run() {
                 Intent i = new Intent(Intent.ACTION_OPEN_DOCUMENT);

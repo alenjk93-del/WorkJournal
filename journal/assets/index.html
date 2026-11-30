@@ -58,7 +58,7 @@ label{font-size:13px;color:var(--muted);display:block;margin-top:8px}
 .themeopt{display:flex;align-items:center;gap:10px;width:100%;text-align:left}
 .sw{width:34px;height:34px;border-radius:10px;border:1px solid var(--border);flex:none}
 </style></head><body>
-<div class="top"><button class="back" id="backBtn" onclick="goBack()">‹</button><div class="title" id="topTitle">Журнал работ</div><div class="ver" id="upd-ver">1.3.0</div></div>
+<div class="top"><button class="back" id="backBtn" onclick="goBack()">‹</button><div class="title" id="topTitle">Журнал работ</div><div class="ver" id="upd-ver">1.4.1</div></div>
 <div class="wrap">
 <div class="view" id="viewToday"></div>
 <div class="view" id="viewObjects"></div>
@@ -88,7 +88,24 @@ var MN=['январь','февраль','март','апрель','май','ию
 var data=load();
 var nav={view:'today',objectId:null,workId:null,period:'month',foreignId:null,foreignTab:'objects'};
 function load(){try{var d=JSON.parse(localStorage.getItem(KEY));if(d&&d.objects)return d;}catch(e){}return{objects:[],running:null,settings:{theme:'soft'}};}
-function save(){localStorage.setItem(KEY,JSON.stringify(data));}
+function save(){localStorage.setItem(KEY,JSON.stringify(data));scheduleAutoSync();}
+/* Автосохранение файла в папке каталога (1.4.0): при каждом изменении
+   журнала файл «Журнал работ.wj» в папке каталога перезаписывается
+   сам (тихо, без окон), чтобы последние записи не потерялись, даже
+   если с программой что-то случится. Работает, только если папка
+   каталога создана или выбрана. Формат .wj (1.4.1) — тот же JSON
+   внутри; старые файлы .json по-прежнему читаются. */
+var autoSyncTimer=null;
+function scheduleAutoSync(){if(autoSyncTimer)clearTimeout(autoSyncTimer);autoSyncTimer=setTimeout(function(){autoSyncNow(false);},800);}
+function autoSyncNow(manual){
+  try{
+    if(!hasFolderBridge()){if(manual)toast('Доступно только в приложении');return;}
+    var st=folderStatus();
+    if(!st.configured){if(manual)toast('Сначала создай или выбери папку каталога');return;}
+    var r=JSON.parse(Android.folderSaveText('','Журнал работ.wj',JSON.stringify(data)));
+    if(manual)toast(r.ok?'Файл «Журнал работ.wj» обновлён в папке каталога':'Не удалось обновить файл: '+(r.error||''));
+  }catch(e){if(manual)toast('Не удалось обновить файл');}
+}
 function uid(){return'id'+Date.now().toString(36)+Math.random().toString(36).slice(2,7);}
 function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];});}
 function toast(m){if(window.Android&&Android.toast)Android.toast(m);}
@@ -153,6 +170,15 @@ function renderToday(){
     h+='<button class="btn red" onclick="stopWork()">■ Закончил работу</button>';
     h+='<button class="btn grey smallbtn" onclick="editRunning()">Поправить время начала</button>';
   }else{
+    if(data.lastStop&&data.lastStop.date===t){
+      var lo=findObj(data.lastStop.objectId),lw=findWork(lo,data.lastStop.workId);
+      var lday=lw?lw.days.find(function(d){return d.id===data.lastStop.dayId;}):null;
+      if(lo&&lw&&lday){
+        h+='<div class="card"><div class="small">Работа закончена в '+esc(data.lastStop.end)+'</div><div class="name">'+esc(L.displayAddress(lo))+'</div><div class="small">'+esc(L.workTitle(lw,lo.works.indexOf(lw)))+' · с '+esc(data.lastStop.start)+'</div></div>';
+        h+='<button class="btn" onclick="continueForm()">▶ Продолжить работу</button>';
+        h+='<div class="small">Если закончил случайно — продолжи: время пойдёт дальше как без перерыва, с '+esc(data.lastStop.start)+'.</div>';
+      }
+    }
     h+='<button class="btn green" onclick="startForm()">▶ Начал работу</button>';
     h+='<div class="small">Нажал — время телефона зафиксировалось вместе с датой и днём недели. Потом можно поправить.</div>';
   }
@@ -186,7 +212,7 @@ function startForm(){
 }
 function doStartExisting(){
   var p=val('fSel').split('|');
-  data.running={objectId:p[0],workId:p[1],date:todayStr(),start:nowStr()};save();closeModal();toast('Работа началась: '+data.running.start);render();
+  data.running={objectId:p[0],workId:p[1],date:todayStr(),start:nowStr()};data.lastStop=null;save();closeModal();toast('Работа началась: '+data.running.start);render();
 }
 function doStartNew(){
   var title=val('fTitle');
@@ -198,12 +224,26 @@ function doStartNew(){
   else{if(val('fCust'))o.customer=val('fCust');if(val('fInter'))o.intermediary=val('fInter');}
   var w={id:uid(),title:title,type:val('fType'),desc:val('fDesc'),partner:val('fPartner'),sum:null,closed:false,closedDate:null,days:[]};
   o.works.push(w);
-  data.running={objectId:o.id,workId:w.id,date:todayStr(),start:nowStr()};save();closeModal();toast('Работа началась: '+data.running.start);render();
+  data.running={objectId:o.id,workId:w.id,date:todayStr(),start:nowStr()};data.lastStop=null;save();closeModal();toast('Работа началась: '+data.running.start);render();
 }
 function stopWork(){
   var o=findObj(data.running.objectId),w=findWork(o,data.running.workId);
-  if(w)w.days.push({id:uid(),date:data.running.date,start:data.running.start,end:nowStr()});
+  var day={id:uid(),date:data.running.date,start:data.running.start,end:nowStr()};
+  if(w)w.days.push(day);
+  data.lastStop={objectId:data.running.objectId,workId:data.running.workId,dayId:day.id,date:day.date,start:day.start,end:day.end};
   data.running=null;save();toast('День записан');render();
+}
+function continueForm(){
+  var ls=data.lastStop;if(!ls)return;
+  var o=findObj(ls.objectId),w=findWork(o,ls.workId);if(!o||!w)return;
+  openModal('<h3>Продолжить работу?</h3><div class="small"><b>'+esc(L.displayAddress(o))+'</b><br>'+esc(L.workTitle(w,o.works.indexOf(w)))+'<br><br>Работа началась в '+esc(ls.start)+', закончена в '+esc(ls.end)+'. Если продолжить, время будет считаться без перерыва — как будто работа не останавливалась.</div><button class="btn green" onclick="doContinue()">Да, продолжить</button><button class="btn grey" onclick="closeModal()">Отмена</button>');
+}
+function doContinue(){
+  var ls=data.lastStop;if(!ls){closeModal();return;}
+  var o=findObj(ls.objectId),w=findWork(o,ls.workId);
+  if(w)w.days=w.days.filter(function(d){return d.id!==ls.dayId;});
+  data.running={objectId:ls.objectId,workId:ls.workId,date:ls.date,start:ls.start};
+  data.lastStop=null;save();closeModal();toast('Работа продолжена с '+ls.start);render();
 }
 function editRunning(){
   openModal('<h3>Время начала</h3><label>Дата</label><input id="rDate" type="date" value="'+data.running.date+'"><label>Начало</label><input id="rStart" type="time" value="'+data.running.start+'"><button class="btn" onclick="saveRunning()">Сохранить</button><button class="btn grey" onclick="closeModal()">Отмена</button>');
@@ -435,7 +475,7 @@ function folderList(rel){try{return JSON.parse(Android.folderList(rel||''));}cat
 function folderCall(method){try{var args=Array.prototype.slice.call(arguments,1);return JSON.parse(Android[method].apply(Android,args));}catch(e){return{ok:false,error:String(e)};}}
 function journalFileName(base){
   var s=String(base||'Журнал работ').replace(/[\\/:*?"<>|]/g,' ').replace(/\s+/g,' ').trim()||'Журнал работ';
-  return s+' '+nowStamp().replace(' ','-').replace(':','-')+'.json';
+  return s+' '+nowStamp().replace(' ','-').replace(':','-')+'.wj';
 }
 function fmtSize(b){if(!b)return'0 КБ';if(b<1048576)return Math.round(b/1024)+' КБ';return (b/1048576).toFixed(1).replace('.',',')+' МБ';}
 window.__folderPicked=function(ok){if(ok){folderRel='';toast('Папка каталога выбрана');}if(nav.view==='catalog')render();};
@@ -447,7 +487,7 @@ window.__fileOpened=function(text,name){
     if(fileImportMode==='main'){
       data=d;if(!data.settings)data.settings={theme:'soft'};save();applyTheme();toast('Импортировано из файла');nav.view='today';render();
     }else{
-      var nm=String(name||'').replace(/\.json$/i,'').trim()||('Импорт '+nowStamp());
+      var nm=String(name||'').replace(/\.(wj|json)$/i,'').trim()||('Импорт '+nowStamp());
       cat.entries.unshift({id:uid(),name:nm,created:nowStamp(),source:'import',data:{objects:d.objects}});saveCat();toast('Добавлено в каталог');nav.view='catalog';render();
     }
   }catch(e){toast('Не получилось: в файле нет журнала');}
@@ -507,11 +547,12 @@ function renderCatalog(){
   var el=document.getElementById('viewCatalog');var h='';
   var st=folderStatus();
   h+='<div class="card"><div class="name">Папка каталога на телефоне</div>';
-  if(st.configured)h+='<div class="small">Каталог: '+esc(st.rootName||'Журнал работ')+(folderRel?' / '+esc(folderRel):'')+'</div>';
+  if(st.configured)h+='<div class="small">Каталог: '+esc(st.rootName||'Журнал работ')+(folderRel?' / '+esc(folderRel):'')+'<br>Автосохранение: файл «Журнал работ.wj» в папке каталога сам обновляется при каждом изменении журнала.</div>';
   else h+='<div class="small">Папка не выбрана. Создай каталог — папка «Журнал работ» появится в корне памяти телефона, как «Папка смет» в Смета PRO. Или выбери любую папку сам.</div>';
   h+='<button class="btn green" onclick="createCatalog()">Создать каталог</button>';
   h+='<button class="btn grey" onclick="pickCatalogFolder()">Выбрать папку каталога</button>';
   if(st.configured){
+    h+='<button class="btn grey smallbtn" onclick="autoSyncNow(true)">Обновить файл «Журнал работ.wj» сейчас</button>';
     h+='<button class="btn grey smallbtn" onclick="folderCreateForm()">+ Новая папка в каталоге</button>';
     if(folderRel)h+='<button class="btn grey smallbtn" onclick="folderUp()">⬆ На уровень вверх</button>';
     var lst=folderList(folderRel);
@@ -558,7 +599,7 @@ function restoreForm(id){
 function doRestore(id){
   var e=findEntry(id);if(!e)return;
   snapshotOwn('Автосохранение перед восстановлением '+nowStamp(),'own');
-  data.objects=deepCopy(e.data.objects);data.running=null;save();closeModal();toast('Журнал восстановлен');nav.view='today';render();
+  data.objects=deepCopy(e.data.objects);data.running=null;data.lastStop=null;save();closeModal();toast('Журнал восстановлен');nav.view='today';render();
 }
 function delEntryForm(id){
   var e=findEntry(id);if(!e)return;
@@ -623,7 +664,7 @@ function renderSettings(){
   h+='<button class="btn grey" onclick="doBackup()">Поделиться бэкапом (текстом)</button>';
   h+='<button class="btn grey" onclick="importFromFile(\'main\')">Импорт из файла</button>';
   h+='<button class="btn grey" onclick="importForm()">Импорт из бэкапа (текстом)</button></div>';
-  h+='<div class="card"><div class="name">О программе</div><div class="small">Журнал работ 1.3.0 · папка каталога на телефоне и экспорт/импорт файлами, объекты по датам с поиском и фильтрами. Данные хранятся только в телефоне. Прибыль считается только на тебя; расходы не учитываются.</div>';
+  h+='<div class="card"><div class="name">О программе</div><div class="small">Журнал работ 1.4.1 · свой формат файлов журнала .wj (старые .json тоже читаются). Данные хранятся только в телефоне. Прибыль считается только на тебя; расходы не учитываются.</div>';
   h+='<button class="btn red" onclick="resetForm()">Сбросить все данные</button></div>';
   document.getElementById('viewSettings').innerHTML=h;
 }
@@ -635,10 +676,11 @@ function doImport(){
   catch(e){toast('Не получилось: проверь текст бэкапа');}
 }
 function resetForm(){openModal('<h3>Сбросить всё?</h3><div class="small">Все объекты, работы и дни будут удалены без возврата. Сначала сделай бэкап, если данные нужны.</div><button class="btn red" onclick="doReset()">Да, удалить всё</button><button class="btn grey" onclick="closeModal()">Отмена</button>');}
-function doReset(){data={objects:[],running:null,settings:data.settings};save();closeModal();nav.view='today';render();}
+function doReset(){data={objects:[],running:null,lastStop:null,settings:data.settings};save();closeModal();nav.view='today';render();}
 
 setInterval(function(){if(nav.view==='today'&&data.running)renderToday();},60000);
 render();
+setTimeout(function(){autoSyncNow(false);},2500);
 /* ===== Обновления из GitHub Releases (как в Смета PRO) ===== */
 function updCmpVer(a,b){var pa=String(a).split('.'),pb=String(b).split('.');var len=Math.max(pa.length,pb.length);for(var i=0;i<len;i++){var va=i<pa.length?parseInt(pa[i],10)||0:0,vb=i<pb.length?parseInt(pb[i],10)||0:0;if(va!==vb)return va<vb?-1:1;}return 0;}
 function updIsNewer(cand,inst){return updCmpVer(cand,inst)>0;}
@@ -647,7 +689,7 @@ function updHasBridge(){try{return typeof Android!=='undefined'&&Android&&!!Andr
 function updEnabled(){try{var v=localStorage.getItem('workjournal_upd_enabled');return v===null?true:v==='1';}catch(e){return true;}}
 function updSetEnabled(v){try{localStorage.setItem('workjournal_upd_enabled',v?'1':'0');}catch(e){}}
 var updInstalled=null,updCandidate=null,updStatus='idle',updAutoDone=false,updAutoPending=false,updProgress=null,updStatusText='';
-function updLoadInstalled(){try{if(updHasBridge())updInstalled=JSON.parse(Android.updVersion());}catch(e){}try{var b=document.getElementById('upd-ver');if(b)b.textContent=(updInstalled&&updInstalled.name)?updInstalled.name:'1.3.0';}catch(e){}}
+function updLoadInstalled(){try{if(updHasBridge())updInstalled=JSON.parse(Android.updVersion());}catch(e){}try{var b=document.getElementById('upd-ver');if(b)b.textContent=(updInstalled&&updInstalled.name)?updInstalled.name:'1.4.1';}catch(e){}}
 function updEnsureOv(){var ov=document.getElementById('upd-ov');if(ov)return ov;ov=document.createElement('div');ov.id='upd-ov';ov.style.cssText='position:fixed;inset:0;z-index:200;background:rgba(15,23,42,.55);display:none;align-items:center;justify-content:center;padding:20px;';ov.innerHTML='<div id="upd-box" style="background:#fff;color:#0f172a;border-radius:16px;max-width:420px;width:100%;padding:20px;box-shadow:0 10px 30px rgba(0,0,0,.35);"></div>';ov.addEventListener('click',function(e){if(e.target===ov)updClose();});document.body.appendChild(ov);return ov;}
 function updClose(){var ov=document.getElementById('upd-ov');if(ov)ov.style.display='none';if(updStatus==='downloading')updStatus='idle';}
 function updEsc(s){return String(s==null?'':s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');}
