@@ -48,5 +48,22 @@ eq('display fallback old', L.displayAddress({address:'Велье 72'}), 'Вел�
 eq('display none', L.displayAddress({}), 'Без адреса');
 eq('workTitle empty', L.workTitle({title:''},1), 'Работа 2');
 eq('workTitle set', L.workTitle({title:'Канализация'},0), 'Канализация');
+// selective delete (1.1.2)
+const dd = {running:{objectId:'o2',workId:'w3',date:'2026-11-30',start:'09:00'}, objects:[
+  {id:'o1',address:'A',works:[{id:'w1',title:'W1',days:[{id:'d1',date:'2026-11-01',start:'09:00',end:'10:00'},{id:'d2',date:'2026-11-02',start:'09:00',end:'11:00'}]},{id:'w2',title:'W2',days:[]}]},
+  {id:'o2',address:'B',works:[{id:'w3',title:'W3',days:[{id:'d3',date:'2026-11-03',start:'09:00',end:'12:00'}]}]}
+]};
+eq('del day returns day', L.deleteDay(dd,'o1','w1','d1').id, 'd1');
+eq('del day leaves other day', dd.objects[0].works[0].days.length, 1);
+eq('del day missing id null', L.deleteDay(dd,'o1','w1','nope'), null);
+eq('del work returns work', L.deleteWork(dd,'o1','w2').id, 'w2');
+eq('del work leaves other work', dd.objects[0].works.length, 1);
+eq('del work missing null', L.deleteWork(dd,'o1','nope'), null);
+eq('running kept after unrelated deletes', dd.running.workId, 'w3');
+eq('del running work clears running', (L.deleteWork(dd,'o2','w3'), dd.running), null);
+eq('del object returns object', L.deleteObject(dd,'o1').id, 'o1');
+eq('del object leaves other object', dd.objects.length, 1);
+eq('del object missing null', L.deleteObject(dd,'nope'), null);
+eq('del object on empty null', L.deleteObject({objects:[]},'x'), null);
 console.log(`TESTS ${pass}/${pass+fail} passed`);
 process.exit(fail ? 1 : 0);

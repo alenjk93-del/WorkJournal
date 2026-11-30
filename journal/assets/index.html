@@ -17,7 +17,9 @@ body{margin:0;font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;bac
 .card{background:var(--card);border:1px solid var(--border);border-radius:14px;padding:12px;margin:9px 0}
 .card.tap:active{background:var(--card2)}
 .row{display:flex;justify-content:space-between;align-items:center;gap:8px}
-.name{font-weight:650;font-size:15.5px}
+.name{font-weight:650;font-size:15.5px;flex:1;min-width:0}
+.iconbtn.red{color:var(--red);border-color:var(--red);flex:none}
+.rowend{display:flex;gap:6px;align-items:center;flex:none}
 .small{font-size:12.5px;color:var(--muted);line-height:1.45}
 .big{font-size:20px;font-weight:800}
 .btn{display:block;width:100%;text-align:center;background:var(--accent);color:var(--accent-t);border:0;border-radius:12px;padding:13px;margin:10px 0;font-weight:700;font-size:15px;min-height:50px}
@@ -52,7 +54,7 @@ label{font-size:13px;color:var(--muted);display:block;margin-top:8px}
 .themeopt{display:flex;align-items:center;gap:10px;width:100%;text-align:left}
 .sw{width:34px;height:34px;border-radius:10px;border:1px solid var(--border);flex:none}
 </style></head><body>
-<div class="top"><button class="back" id="backBtn" onclick="goBack()">‹</button><div class="title" id="topTitle">Журнал работ</div><div class="ver" id="upd-ver">1.1.1</div></div>
+<div class="top"><button class="back" id="backBtn" onclick="goBack()">‹</button><div class="title" id="topTitle">Журнал работ</div><div class="ver" id="upd-ver">1.1.2</div></div>
 <div class="wrap">
 <div class="view" id="viewToday"></div>
 <div class="view" id="viewObjects"></div>
@@ -205,7 +207,7 @@ function renderObjects(){
   var sorted=data.objects.slice().sort(function(a,b){return (L.objectTotals(a).closedWorks===a.works.length&&a.works.length?1:0)-(L.objectTotals(b).closedWorks===b.works.length&&b.works.length?1:0);});
   sorted.forEach(function(o){
     var t=L.objectTotals(o);var allClosed=o.works.length&&o.works.every(function(w){return w.closed;});
-    h+='<div class="card tap" onclick="openObject(\''+o.id+'\')"><div class="row"><span class="name">'+esc(L.displayAddress(o))+'</span><span class="pill '+(allClosed?'closed':'open')+'">'+(allClosed?'закрыт':'открыт')+'</span></div>';
+    h+='<div class="card tap" onclick="openObject(\''+o.id+'\')"><div class="row"><span class="name">'+esc(L.displayAddress(o))+'</span><span class="rowend"><span class="pill '+(allClosed?'closed':'open')+'">'+(allClosed?'закрыт':'открыт')+'</span><button class="iconbtn red" title="Удалить объект" onclick="event.stopPropagation();delObjectForm(\''+o.id+'\')">🗑</button></span></div>';
     h+='<div class="small">'+esc(o.customer||'')+(o.intermediary?' · '+esc(o.intermediary):'')+'</div>';
     h+='<div class="row small" style="margin-top:5px"><span>Работ: '+o.works.length+' · '+L.fmtHM(t.minutes)+'</span>'+(t.sum?'<b>'+L.fmtMoney(t.sum)+(t.perHour?' · '+L.fmtMoney(t.perHour)+'/час':'')+'</b>':'<span>без суммы</span>')+'</div></div>';
   });
@@ -214,7 +216,7 @@ function renderObjects(){
 function openObject(id){nav.objectId=id;nav.view='object';render();}
 function objectForm(o){
   o=o||{address:'',org:'',city:'',street:'',house:'',building:'',apartment:'',customer:'',intermediary:''};
-  openModal('<h3>'+(o.id?'Объект':'Новый объект')+'</h3><div class="small">Все поля необязательные — заполняй только то, что есть.</div><label>Организация (если есть)</label><input id="oOrg" value="'+esc(o.org||'')+'"><label>Город</label><input id="oCity" value="'+esc(o.city||'')+'"><label>Улица</label><input id="oStreet" value="'+esc(o.street||'')+'"><div class="grid"><div><label>Дом</label><input id="oHouse" value="'+esc(o.house||'')+'"></div><div><label>Корпус</label><input id="oBuilding" value="'+esc(o.building||'')+'"></div></div><label>Квартира</label><input id="oApartment" value="'+esc(o.apartment||'')+'"><label>Адрес одной строкой</label><input id="oAddr" value="'+esc(o.address||'')+'"><label>Заказчик</label><input id="oCust" value="'+esc(o.customer||'')+'"><label>Посредник</label><input id="oInter" value="'+esc(o.intermediary||'')+'"><button class="btn" onclick="saveObject(\''+(o.id||'')+'\')">Сохранить</button><button class="btn grey" onclick="closeModal()">Отмена</button>');
+  openModal('<h3>'+(o.id?'Объект':'Новый объект')+'</h3><div class="small">Все поля необязательные — заполняй только то, что есть.</div><label>Организация (если есть)</label><input id="oOrg" value="'+esc(o.org||'')+'"><label>Город</label><input id="oCity" value="'+esc(o.city||'')+'"><label>Улица</label><input id="oStreet" value="'+esc(o.street||'')+'"><div class="grid"><div><label>Дом</label><input id="oHouse" value="'+esc(o.house||'')+'"></div><div><label>Корпус</label><input id="oBuilding" value="'+esc(o.building||'')+'"></div></div><label>Квартира</label><input id="oApartment" value="'+esc(o.apartment||'')+'"><label>Адрес одной строкой</label><input id="oAddr" value="'+esc(o.address||'')+'"><label>Заказчик</label><input id="oCust" value="'+esc(o.customer||'')+'"><label>Посредник</label><input id="oInter" value="'+esc(o.intermediary||'')+'"><button class="btn" onclick="saveObject(\''+(o.id||'')+'\')">Сохранить</button>'+(o.id?'<button class="btn red" onclick="delObjectForm(\''+o.id+'\')">Удалить объект</button>':'')+'<button class="btn grey" onclick="closeModal()">Отмена</button>');
 }
 function saveObject(id){
   if(id){var o=findObj(id);o.address=val('oAddr');o.org=val('oOrg');o.city=val('oCity');o.street=val('oStreet');o.house=val('oHouse');o.building=val('oBuilding');o.apartment=val('oApartment');o.customer=val('oCust');o.intermediary=val('oInter');}
@@ -227,12 +229,13 @@ function renderObject(){
   h+='<div class="card"><div class="name">'+esc(L.displayAddress(o))+'</div><div class="small">'+esc(o.customer||'')+(o.intermediary?' · '+esc(o.intermediary):'')+'</div>';
   h+='<div class="row small" style="margin-top:6px"><span>Всего: '+t.days+' дн. · '+L.fmtHM(t.minutes)+'</span>'+(t.sum?'<b>'+L.fmtMoney(t.sum)+'</b>':'')+'</div>';
   if(t.perHour)h+='<div class="row small"><span>На одного: в день / в час</span><b>'+L.fmtMoney(t.perDay)+' / '+L.fmtMoney(t.perHour)+'</b></div>';
-  h+='<button class="btn grey smallbtn" onclick="objectForm(findObj())">Изменить объект</button></div>';
+  h+='<button class="btn grey smallbtn" onclick="objectForm(findObj())">Изменить объект</button>';
+  h+='<button class="btn red smallbtn" onclick="delObjectForm(\''+o.id+'\')">Удалить объект</button></div>';
   h+='<button class="btn" onclick="workForm()">+ Новая работа на объекте</button>';
   if(!o.works.length)h+='<div class="empty">Работ пока нет. Каждая отдельная работа на объекте — как отдельная смета.</div>';
   o.works.forEach(function(w,wi){
     var r=L.workRates(w);
-    h+='<div class="card tap" onclick="openWork(\''+w.id+'\')"><div class="row"><span class="name">'+esc(L.workTitle(w,wi))+'</span><span class="pill '+(w.closed?'closed':'open')+'">'+(w.closed?'закрыта':'открыта')+'</span></div>';
+    h+='<div class="card tap" onclick="openWork(\''+w.id+'\')"><div class="row"><span class="name">'+esc(L.workTitle(w,wi))+'</span><span class="rowend"><span class="pill '+(w.closed?'closed':'open')+'">'+(w.closed?'закрыта':'открыта')+'</span><button class="iconbtn red" title="Удалить работу" onclick="event.stopPropagation();delWorkForm(\''+w.id+'\')">🗑</button></span></div>';
     h+='<div class="small">'+esc(w.type||'')+(w.partner?' · с '+esc(w.partner):'')+' · '+r.days+' дн. · '+L.fmtHM(r.minutes)+'</div>';
     if(r.perHour)h+='<div class="row small" style="margin-top:5px"><span>'+L.fmtMoney(r.sum)+'</span><b>'+L.fmtMoney(r.perDay)+'/день · '+L.fmtMoney(r.perHour)+'/час</b></div>';
     h+='</div>';
@@ -241,7 +244,7 @@ function renderObject(){
 }
 function workForm(w){
   w=w||{title:'',type:'Основной',desc:'',partner:''};
-  openModal('<h3>'+(w.id?'Работа':'Новая работа')+'</h3><label>Название работы (необязательно)</label><input id="wTitle" value="'+esc(w.title)+'"><label>Тип работ</label><select id="wType">'+TYPES.map(function(t){return'<option'+(t===w.type?' selected':'')+'>'+t+'</option>';}).join('')+'</select><label>Описание работ</label><textarea id="wDesc" rows="2">'+esc(w.desc||'')+'</textarea><label>С кем работал (необязательно)</label><input id="wPartner" value="'+esc(w.partner||'')+'"><button class="btn" onclick="saveWork(\''+(w.id||'')+'\')">Сохранить</button><button class="btn grey" onclick="closeModal()">Отмена</button>');
+  openModal('<h3>'+(w.id?'Работа':'Новая работа')+'</h3><label>Название работы (необязательно)</label><input id="wTitle" value="'+esc(w.title)+'"><label>Тип работ</label><select id="wType">'+TYPES.map(function(t){return'<option'+(t===w.type?' selected':'')+'>'+t+'</option>';}).join('')+'</select><label>Описание работ</label><textarea id="wDesc" rows="2">'+esc(w.desc||'')+'</textarea><label>С кем работал (необязательно)</label><input id="wPartner" value="'+esc(w.partner||'')+'"><button class="btn" onclick="saveWork(\''+(w.id||'')+'\')">Сохранить</button>'+(w.id?'<button class="btn red" onclick="delWorkForm(\''+w.id+'\')">Удалить работу</button>':'')+'<button class="btn grey" onclick="closeModal()">Отмена</button>');
 }
 function saveWork(id){
   var o=findObj();
@@ -260,6 +263,7 @@ function renderWork(){
   if(r.perHour){h+='<div class="card"><div class="small">Сумма</div><div class="big">'+L.fmtMoney(r.sum)+'</div></div><div class="card"><div class="small">В час на одного</div><div class="big">'+L.fmtMoney(r.perHour)+'</div></div><div class="card"><div class="small">В день на одного</div><div class="big">'+L.fmtMoney(r.perDay)+'</div></div>';}
   h+='</div>';
   h+='<button class="btn grey smallbtn" onclick="workForm(findWork(findObj()))">Изменить работу</button>';
+  h+='<button class="btn red smallbtn" onclick="delWorkForm(\''+w.id+'\')">Удалить работу</button>';
   if(w.closed)h+='<button class="btn grey smallbtn" onclick="reopenWork()">Снова открыть работу</button>';
   else h+='<button class="btn green" onclick="closeWorkForm()">Закрыть работу и внести сумму</button>';
   h+='</div>';
@@ -273,7 +277,7 @@ function renderWork(){
 }
 function dayForm(id){
   var w=findWork(findObj());var d=id?w.days.find(function(x){return x.id===id;}):{date:todayStr(),start:'09:00',end:'17:00'};
-  openModal('<h3>'+(id?'День':'Новый день')+'</h3><label>Дата</label><input id="dDate" type="date" value="'+d.date+'"><label>Начало</label><input id="dStart" type="time" value="'+(d.start||'')+'"><label>Конец</label><input id="dEnd" type="time" value="'+(d.end||'')+'"><button class="btn" onclick="saveDay(\''+(id||'')+'\')">Сохранить</button>'+(id?'<button class="btn red" onclick="delDay(\''+id+'\')">Удалить день</button>':'')+'<button class="btn grey" onclick="closeModal()">Отмена</button>');
+  openModal('<h3>'+(id?'День':'Новый день')+'</h3><label>Дата</label><input id="dDate" type="date" value="'+d.date+'"><label>Начало</label><input id="dStart" type="time" value="'+(d.start||'')+'"><label>Конец</label><input id="dEnd" type="time" value="'+(d.end||'')+'"><button class="btn" onclick="saveDay(\''+(id||'')+'\')">Сохранить</button>'+(id?'<button class="btn red" onclick="delDayForm(\''+id+'\')">Удалить день</button>':'')+'<button class="btn grey" onclick="closeModal()">Отмена</button>');
 }
 function saveDay(id){
   var w=findWork(findObj());
@@ -281,7 +285,24 @@ function saveDay(id){
   else w.days.push({id:uid(),date:val('dDate'),start:val('dStart'),end:val('dEnd')});
   save();closeModal();render();
 }
-function delDay(id){var w=findWork(findObj());w.days=w.days.filter(function(x){return x.id!==id;});save();closeModal();render();}
+function delDayForm(id){
+  var o=findObj(),w=findWork(o);if(!o||!w)return;var d=w.days.find(function(x){return x.id===id;});if(!d)return;
+  openModal('<h3>Удалить день?</h3><div class="small">'+esc(L.displayAddress(o))+' · '+esc(L.workTitle(w,o.works.indexOf(w)))+'<br>'+esc(fmtDate(d.date))+' · '+esc(d.start)+' – '+esc(d.end||'…')+' · '+L.fmtHM(L.dayMinutes(d))+'<br><br>День будет удалён без возврата. Остальные дни и работы не тронуты.</div><button class="btn red" onclick="doDelDay(\''+id+'\')">Да, удалить день</button><button class="btn grey" onclick="closeModal()">Отмена</button>');
+}
+function doDelDay(id){var o=findObj(),w=findWork(o);if(!o||!w)return;if(L.deleteDay(data,o.id,w.id,id)){save();toast('День удалён');}closeModal();render();}
+/* ---------- ВЫБОРОЧНОЕ УДАЛЕНИЕ (1.1.2) ---------- */
+function delObjectForm(id){
+  var o=findObj(id);if(!o)return;var t=L.objectTotals(o);
+  var warn=(data.running&&data.running.objectId===id)?'<br><b>Сейчас идёт работа на этом объекте — она будет сброшена, день не запишется.</b>':'';
+  openModal('<h3>Удалить объект?</h3><div class="small"><b>'+esc(L.displayAddress(o))+'</b>'+(o.customer?'<br>Заказчик: '+esc(o.customer):'')+(o.intermediary?'<br>Посредник: '+esc(o.intermediary):'')+'<br><br>Вместе с объектом удалятся: работ — '+o.works.length+', дней — '+t.days+(t.sum?', сумма — '+L.fmtMoney(t.sum):'')+'.'+warn+'<br><br>Удаление без возврата. Остальные объекты не тронуты. Если данные нужны — сначала сделай бэкап в Настройках.</div><button class="btn red" onclick="doDelObject(\''+id+'\')">Да, удалить объект</button><button class="btn grey" onclick="closeModal()">Отмена</button>');
+}
+function doDelObject(id){if(L.deleteObject(data,id)){save();toast('Объект удалён');}closeModal();nav.objectId=null;nav.workId=null;nav.view='objects';render();}
+function delWorkForm(id){
+  var o=findObj();if(!o)return;var w=findWork(o,id);if(!w)return;var r=L.workRates(w);
+  var warn=(data.running&&data.running.objectId===o.id&&data.running.workId===id)?'<br><b>Эта работа сейчас идёт — она будет сброшена, день не запишется.</b>':'';
+  openModal('<h3>Удалить работу?</h3><div class="small">'+esc(L.displayAddress(o))+'<br><b>'+esc(L.workTitle(w,o.works.indexOf(w)))+'</b>'+(w.type?' · '+esc(w.type):'')+'<br><br>Вместе с работой удалятся её дни: '+r.days+' дн. · '+L.fmtHM(r.minutes)+(r.sum?', сумма — '+L.fmtMoney(r.sum):'')+'.'+warn+'<br><br>Удаление без возврата. Объект и остальные работы не тронуты.</div><button class="btn red" onclick="doDelWork(\''+id+'\')">Да, удалить работу</button><button class="btn grey" onclick="closeModal()">Отмена</button>');
+}
+function doDelWork(id){var o=findObj();if(!o)return;if(L.deleteWork(data,o.id,id)){save();toast('Работа удалена');}closeModal();nav.workId=null;nav.view='object';render();}
 function closeWorkForm(){
   openModal('<h3>Закрыть работу</h3><label>Сумма за работу, ₽ (только твой доход)</label><input id="cSum" type="number" inputmode="numeric" placeholder="Например: 48950"><label>Дата закрытия</label><input id="cDate" type="date" value="'+todayStr()+'"><button class="btn green" onclick="doCloseWork()">Закрыть работу</button><button class="btn grey" onclick="closeModal()">Отмена</button>');
 }
@@ -353,7 +374,7 @@ function renderSettings(){
   h+='<div class="card"><div class="name">Бэкап журнала</div><div class="small">Сохрани текст бэкапа себе (в заметки или мессенджер), чтобы не потерять журнал при смене телефона.</div>';
   h+='<button class="btn" onclick="doBackup()">Поделиться бэкапом</button>';
   h+='<button class="btn grey" onclick="importForm()">Импорт из бэкапа</button></div>';
-  h+='<div class="card"><div class="name">О программе</div><div class="small">Журнал работ 1.1.1 · тестовая версия для проверки обновлений. Данные хранятся только в телефоне. Прибыль считается только на тебя; расходы не учитываются.</div>';
+  h+='<div class="card"><div class="name">О программе</div><div class="small">Журнал работ 1.1.2 · выборочное удаление объектов, работ и дней. Данные хранятся только в телефоне. Прибыль считается только на тебя; расходы не учитываются.</div>';
   h+='<button class="btn red" onclick="resetForm()">Сбросить все данные</button></div>';
   document.getElementById('viewSettings').innerHTML=h;
 }
@@ -377,7 +398,7 @@ function updHasBridge(){try{return typeof Android!=='undefined'&&Android&&!!Andr
 function updEnabled(){try{var v=localStorage.getItem('workjournal_upd_enabled');return v===null?true:v==='1';}catch(e){return true;}}
 function updSetEnabled(v){try{localStorage.setItem('workjournal_upd_enabled',v?'1':'0');}catch(e){}}
 var updInstalled=null,updCandidate=null,updStatus='idle',updAutoDone=false,updAutoPending=false,updProgress=null,updStatusText='';
-function updLoadInstalled(){try{if(updHasBridge())updInstalled=JSON.parse(Android.updVersion());}catch(e){}try{var b=document.getElementById('upd-ver');if(b)b.textContent=(updInstalled&&updInstalled.name)?updInstalled.name:'1.1.1';}catch(e){}}
+function updLoadInstalled(){try{if(updHasBridge())updInstalled=JSON.parse(Android.updVersion());}catch(e){}try{var b=document.getElementById('upd-ver');if(b)b.textContent=(updInstalled&&updInstalled.name)?updInstalled.name:'1.1.2';}catch(e){}}
 function updEnsureOv(){var ov=document.getElementById('upd-ov');if(ov)return ov;ov=document.createElement('div');ov.id='upd-ov';ov.style.cssText='position:fixed;inset:0;z-index:200;background:rgba(15,23,42,.55);display:none;align-items:center;justify-content:center;padding:20px;';ov.innerHTML='<div id="upd-box" style="background:#fff;color:#0f172a;border-radius:16px;max-width:420px;width:100%;padding:20px;box-shadow:0 10px 30px rgba(0,0,0,.35);"></div>';ov.addEventListener('click',function(e){if(e.target===ov)updClose();});document.body.appendChild(ov);return ov;}
 function updClose(){var ov=document.getElementById('upd-ov');if(ov)ov.style.display='none';if(updStatus==='downloading')updStatus='idle';}
 function updEsc(s){return String(s==null?'':s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');}

@@ -149,10 +149,48 @@
     return 'Работа ' + ((idx || 0) + 1);
   }
 
+  // Выборочное удаление (1.1.2): удаляем ровно одну позицию по id, остальные не трогаем.
+  // Если удаляемое связано с текущей идущей работой (data.running) — running сбрасывается,
+  // чтобы «Сегодня» не ссылалось на удалённое. Возвращаем удалённое или null, если id нет.
+  function deleteObject(data, objectId) {
+    if (!data || !data.objects) return null;
+    var idx = -1;
+    for (var i = 0; i < data.objects.length; i++) if (data.objects[i].id === objectId) { idx = i; break; }
+    if (idx < 0) return null;
+    var removed = data.objects.splice(idx, 1)[0];
+    if (data.running && data.running.objectId === objectId) data.running = null;
+    return removed;
+  }
+  function deleteWork(data, objectId, workId) {
+    if (!data || !data.objects) return null;
+    var obj = null;
+    for (var i = 0; i < data.objects.length; i++) if (data.objects[i].id === objectId) { obj = data.objects[i]; break; }
+    if (!obj || !obj.works) return null;
+    var idx = -1;
+    for (var j = 0; j < obj.works.length; j++) if (obj.works[j].id === workId) { idx = j; break; }
+    if (idx < 0) return null;
+    var removed = obj.works.splice(idx, 1)[0];
+    if (data.running && data.running.objectId === objectId && data.running.workId === workId) data.running = null;
+    return removed;
+  }
+  function deleteDay(data, objectId, workId, dayId) {
+    if (!data || !data.objects) return null;
+    var obj = null, work = null;
+    for (var i = 0; i < data.objects.length; i++) if (data.objects[i].id === objectId) { obj = data.objects[i]; break; }
+    if (!obj || !obj.works) return null;
+    for (var j = 0; j < obj.works.length; j++) if (obj.works[j].id === workId) { work = obj.works[j]; break; }
+    if (!work || !work.days) return null;
+    var idx = -1;
+    for (var k = 0; k < work.days.length; k++) if (work.days[k].id === dayId) { idx = k; break; }
+    if (idx < 0) return null;
+    return work.days.splice(idx, 1)[0];
+  }
+
   var api = { toMin: toMin, dayMinutes: dayMinutes, workMinutes: workMinutes, workDaysCount: workDaysCount,
     workRates: workRates, objectTotals: objectTotals, closeDate: closeDate, periodSummary: periodSummary,
     averageRate: averageRate, rating: rating, fmtHM: fmtHM, fmtMoney: fmtMoney,
-    composeAddress: composeAddress, displayAddress: displayAddress, workTitle: workTitle };
+    composeAddress: composeAddress, displayAddress: displayAddress, workTitle: workTitle,
+    deleteObject: deleteObject, deleteWork: deleteWork, deleteDay: deleteDay };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   root.JournalLogic = api;
 })(typeof window !== 'undefined' ? window : globalThis);
