@@ -1,0 +1,421 @@
+<!DOCTYPE html>
+<html lang="ru" data-theme="soft"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>Журнал работ</title>
+<style>
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+:root{--bg:#f4f6f8;--card:#ffffff;--card2:#eef2f6;--text:#17202a;--muted:#5b6b7c;--border:#d7e0ea;--accent:#2563eb;--accent-t:#ffffff;--green:#1a9e54;--red:#dc2626;--amber:#b45309;--top:#2563eb;--top-t:#ffffff}
+html[data-theme="dark"]{--bg:#12181f;--card:#1c242e;--card2:#232f3c;--text:#e8eef4;--muted:#9db0c2;--border:#334353;--accent:#4da3ff;--accent-t:#0b1520;--green:#2fbf71;--red:#f26d6d;--amber:#e0a44a;--top:#1c242e;--top-t:#e8eef4}
+html[data-theme="soft"]{--bg:#f3efe6;--card:#fdfaf2;--card2:#f1ead9;--text:#3d3830;--muted:#7a7264;--border:#ddd3c0;--accent:#2f6f6a;--accent-t:#ffffff;--green:#4c8a5a;--red:#b84a42;--amber:#b7791f;--top:#2f6f6a;--top-t:#ffffff}
+body{margin:0;font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;background:var(--bg);color:var(--text)}
+.top{position:sticky;top:0;background:var(--top);color:var(--top-t);padding:12px 14px;display:flex;align-items:center;gap:10px;z-index:5}
+.top .back{background:rgba(127,127,127,.25);border:0;color:inherit;border-radius:10px;min-width:44px;height:44px;font-size:20px}
+.top .title{font-weight:700;font-size:17px;flex:1;line-height:1.2}
+.top .ver{font-size:11px;opacity:.85}
+.wrap{padding:12px;max-width:640px;margin:0 auto;padding-bottom:96px}
+.view{display:none}.view.active{display:block}
+.card{background:var(--card);border:1px solid var(--border);border-radius:14px;padding:12px;margin:9px 0}
+.card.tap:active{background:var(--card2)}
+.row{display:flex;justify-content:space-between;align-items:center;gap:8px}
+.name{font-weight:650;font-size:15.5px}
+.small{font-size:12.5px;color:var(--muted);line-height:1.45}
+.big{font-size:20px;font-weight:800}
+.btn{display:block;width:100%;text-align:center;background:var(--accent);color:var(--accent-t);border:0;border-radius:12px;padding:13px;margin:10px 0;font-weight:700;font-size:15px;min-height:50px}
+.btn.green{background:var(--green);color:#fff}.btn.red{background:var(--red);color:#fff}
+.btn.grey{background:var(--card);color:var(--text);border:1px solid var(--border)}
+.btn.smallbtn{padding:10px;min-height:44px;font-size:13.5px}
+.iconbtn{border:1px solid var(--border);background:var(--card);color:var(--text);border-radius:10px;min-width:44px;height:44px;font-size:16px}
+.pill{display:inline-block;border:1px solid var(--border);border-radius:12px;padding:2px 9px;font-size:11.5px;color:var(--muted)}
+.pill.open{color:var(--amber);border-color:var(--amber);font-weight:700}
+.pill.closed{color:var(--green);border-color:var(--green);font-weight:700}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.grid .card{margin:0}
+input,select,textarea{width:100%;padding:12px;border:1px solid var(--border);border-radius:11px;font-size:15px;margin:5px 0;background:var(--card);color:var(--text);min-height:48px}
+label{font-size:13px;color:var(--muted);display:block;margin-top:8px}
+#modal{position:fixed;inset:0;background:rgba(10,15,20,.55);display:none;align-items:flex-end;z-index:20}
+#modal.open{display:flex}
+.sheet{background:var(--card);color:var(--text);width:100%;max-height:88vh;overflow:auto;border-radius:18px 18px 0 0;padding:16px}
+.sheet h3{margin:2px 0 8px;font-size:17px}
+.listitem{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:12px 4px;border-top:1px solid var(--border);min-height:52px}
+.empty{text-align:center;color:var(--muted);padding:26px 12px;line-height:1.5}
+.bars{display:flex;align-items:flex-end;gap:6px;height:120px;margin:12px 0 4px}
+.bars i{flex:1;background:var(--accent);border-radius:6px 6px 0 0;display:block;min-height:3px}
+.barlab{display:flex;gap:6px}.barlab span{flex:1;text-align:center;font-size:9.5px;color:var(--muted)}
+.hbar{height:12px;background:var(--accent);border-radius:6px;margin:4px 0 10px;min-width:4px}
+.hbar.low{background:var(--red)}
+.nav{position:fixed;left:0;right:0;bottom:0;background:var(--card);border-top:1px solid var(--border);display:flex;z-index:6}
+.nav button{flex:1;background:none;border:0;color:var(--muted);font-size:11px;padding:9px 2px 11px;min-height:56px}
+.nav button.on{color:var(--accent);font-weight:800}
+.seg{display:flex;gap:6px;margin:10px 0}
+.seg button{flex:1;border:1px solid var(--border);background:var(--card);color:var(--text);border-radius:10px;padding:11px 2px;font-size:13.5px;min-height:44px}
+.seg button.on{background:var(--accent);color:var(--accent-t);font-weight:700;border-color:var(--accent)}
+.themeopt{display:flex;align-items:center;gap:10px;width:100%;text-align:left}
+.sw{width:34px;height:34px;border-radius:10px;border:1px solid var(--border);flex:none}
+</style></head><body>
+<div class="top"><button class="back" id="backBtn" onclick="goBack()">‹</button><div class="title" id="topTitle">Журнал работ</div><div class="ver" id="upd-ver">1.1.0</div></div>
+<div class="wrap">
+<div class="view" id="viewToday"></div>
+<div class="view" id="viewObjects"></div>
+<div class="view" id="viewObject"></div>
+<div class="view" id="viewWork"></div>
+<div class="view" id="viewMonth"></div>
+<div class="view" id="viewCharts"></div>
+<div class="view" id="viewSettings"></div>
+</div>
+<div class="nav" id="bottomNav">
+<button data-v="today" onclick="show('today')">Сегодня</button>
+<button data-v="objects" onclick="show('objects')">Объекты</button>
+<button data-v="month" onclick="show('month')">Месяц</button>
+<button data-v="charts" onclick="show('charts')">Графики</button>
+<button data-v="settings" onclick="show('settings')">Настройки</button>
+</div>
+<div id="modal"><div class="sheet" id="sheet"></div></div>
+<script src="logic.js"></script>
+<script>
+var L=window.JournalLogic;
+var KEY='workjournal_v1';
+var TYPES=['Основной','Доделка','Переделка','Подработка','Короткий','Длительный','Однодневный','Другое'];
+var WD=['воскресенье','понедельник','вторник','среда','четверг','пятница','суббота'];
+var MN=['январь','февраль','март','апрель','май','июнь','июль','август','сентябрь','октябрь','ноябрь','декабрь'];
+var data=load();
+var nav={view:'today',objectId:null,workId:null,period:'month'};
+function load(){try{var d=JSON.parse(localStorage.getItem(KEY));if(d&&d.objects)return d;}catch(e){}return{objects:[],running:null,settings:{theme:'soft'}};}
+function save(){localStorage.setItem(KEY,JSON.stringify(data));}
+function uid(){return'id'+Date.now().toString(36)+Math.random().toString(36).slice(2,7);}
+function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];});}
+function toast(m){if(window.Android&&Android.toast)Android.toast(m);}
+function share(t){if(window.Android&&Android.shareText)Android.shareText(t);else showText('Текст',t);}
+function pad(n){return(n<10?'0':'')+n;}
+function todayStr(){var d=new Date();return d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate());}
+function nowStr(){var d=new Date();return pad(d.getHours())+':'+pad(d.getMinutes());}
+function fmtDate(s){if(!s)return'';var p=s.split('-');var d=new Date(+p[0],+p[1]-1,+p[2]);return p[2]+'.'+p[1]+'.'+p[0]+', '+WD[d.getDay()];}
+function findObj(id){return data.objects.find(function(o){return o.id===(id||nav.objectId);});}
+function findWork(o,id){return o?o.works.find(function(w){return w.id===(id||nav.workId);}):null;}
+function applyTheme(){document.documentElement.setAttribute('data-theme',data.settings.theme||'soft');}
+applyTheme();
+
+function show(v){nav.view=v;render();}
+function goBack(){
+  if(nav.view==='work'){nav.view='object';render();return;}
+  if(nav.view==='object'){nav.view='objects';render();return;}
+  if(nav.view!=='today'){nav.view='today';render();return;}
+}
+window.handleAndroidBack=function(){
+  if(document.getElementById('modal').classList.contains('open')){closeModal();return true;}
+  if(nav.view==='work'||nav.view==='object'||nav.view!=='today'){goBack();return true;}
+  return false;
+};
+function openModal(html){document.getElementById('sheet').innerHTML=html;document.getElementById('modal').classList.add('open');}
+function closeModal(){document.getElementById('modal').classList.remove('open');}
+document.getElementById('modal').addEventListener('click',function(e){if(e.target===this)closeModal();});
+function showText(title,text){openModal('<h3>'+esc(title)+'</h3><textarea rows="10" readonly>'+esc(text)+'</textarea><button class="btn grey" onclick="closeModal()">Закрыть</button>');}
+function val(id){var e=document.getElementById(id);return e?e.value.trim():'';}
+
+function render(){
+  var titles={today:'Журнал работ',objects:'Объекты',object:'Объект',work:'Работа',month:'Месяц и год',charts:'Графики',settings:'Настройки'};
+  document.getElementById('topTitle').textContent=titles[nav.view]||'Журнал работ';
+  document.getElementById('backBtn').style.visibility=(nav.view==='today')?'hidden':'visible';
+  ['Today','Objects','Object','Work','Month','Charts','Settings'].forEach(function(n){document.getElementById('view'+n).classList.remove('active');});
+  var map={today:'viewToday',objects:'viewObjects',object:'viewObject',work:'viewWork',month:'viewMonth',charts:'viewCharts',settings:'viewSettings'};
+  document.getElementById(map[nav.view]).classList.add('active');
+  document.querySelectorAll('#bottomNav button').forEach(function(b){
+    var v=b.getAttribute('data-v');b.classList.toggle('on',v===nav.view||(v==='objects'&&(nav.view==='object'||nav.view==='work')));
+  });
+  if(nav.view==='today')renderToday();
+  if(nav.view==='objects')renderObjects();
+  if(nav.view==='object')renderObject();
+  if(nav.view==='work')renderWork();
+  if(nav.view==='month')renderMonth();
+  if(nav.view==='charts')renderCharts();
+  if(nav.view==='settings')renderSettings();
+}
+
+/* ---------- СЕГОДНЯ ---------- */
+function renderToday(){
+  var el=document.getElementById('viewToday');var t=todayStr();var h='';
+  h+='<div class="small">'+esc(fmtDate(t))+'</div>';
+  if(data.running){
+    var o=findObj(data.running.objectId),w=findWork(o,data.running.workId);
+    var elapsed=L.dayMinutes({start:data.running.start,end:nowStr()});
+    h+='<div class="card"><div class="small">Сейчас идёт работа</div><div class="name">'+esc(o?L.displayAddress(o):'')+'</div><div class="small">'+esc(w?L.workTitle(w,0):'')+' · с '+esc(data.running.start)+'</div><div class="row" style="margin-top:6px"><span>Прошло</span><span class="big">'+L.fmtHM(elapsed)+'</span></div></div>';
+    h+='<button class="btn red" onclick="stopWork()">■ Закончил работу</button>';
+    h+='<button class="btn grey smallbtn" onclick="editRunning()">Поправить время начала</button>';
+  }else{
+    h+='<button class="btn green" onclick="startForm()">▶ Начал работу</button>';
+    h+='<div class="small">Нажал — время телефона зафиксировалось вместе с датой и днём недели. Потом можно поправить.</div>';
+  }
+  var todays=[];
+  data.objects.forEach(function(o){o.works.forEach(function(w){w.days.forEach(function(d){if(d.date===t)todays.push({o:o,w:w,d:d});});});});
+  h+='<div class="card"><div class="name">Сегодня уже было</div>';
+  if(!todays.length)h+='<div class="small">Пока пусто.</div>';
+  todays.forEach(function(x){h+='<div class="listitem"><div><div>'+esc(L.displayAddress(x.o))+'</div><div class="small">'+esc(L.workTitle(x.w,0))+'</div></div><div class="small">'+esc(x.d.start)+'–'+esc(x.d.end||'…')+'<br>'+L.fmtHM(L.dayMinutes(x.d))+'</div></div>';});
+  h+='</div>';
+  if(!data.objects.length)h+='<div class="empty">Журнал пока пустой.<br>Нажми «Начал работу» — создашь первый объект прямо там.</div>';
+  el.innerHTML=h;
+}
+function startForm(){
+  var opts='';
+  data.objects.forEach(function(o){o.works.forEach(function(w,wi){if(!w.closed)opts+='<option value="'+o.id+'|'+w.id+'">'+esc(L.displayAddress(o))+' — '+esc(L.workTitle(w,wi))+'</option>';});});
+  var h='<h3>Начал работу</h3>';
+  if(opts)h+='<label>Объект и работа</label><select id="fSel">'+opts+'</select><button class="btn green" onclick="doStartExisting()">▶ Начать ('+nowStr()+')</button><div class="small" style="text-align:center">— или новая работа —</div>';
+  h+='<label>Организация (если есть, необязательно)</label><input id="fOrg">';
+  h+='<label>Город (необязательно)</label><input id="fCity" placeholder="Например: Рязань">';
+  h+='<label>Улица (необязательно)</label><input id="fStreet">';
+  h+='<div class="grid"><div><label>Дом</label><input id="fHouse"></div><div><label>Корпус</label><input id="fBuilding"></div></div>';
+  h+='<label>Квартира (необязательно)</label><input id="fApartment">';
+  h+='<label>Адрес одной строкой (необязательно)</label><input id="fAddr" placeholder="Например: Велье 72">';
+  h+='<label>Заказчик</label><input id="fCust"><label>Посредник</label><input id="fInter">';
+  h+='<label>Название работы (необязательно)</label><input id="fTitle" placeholder="Например: Канализация в траншеях">';
+  h+='<label>Тип работ</label><select id="fType">'+TYPES.map(function(t){return'<option>'+t+'</option>';}).join('')+'</select>';
+  h+='<label>Описание работ</label><textarea id="fDesc" rows="2"></textarea>';
+  h+='<label>С кем работал (необязательно)</label><input id="fPartner">';
+  h+='<button class="btn green" onclick="doStartNew()">▶ Начать новую ('+nowStr()+')</button>';
+  h+='<button class="btn grey" onclick="closeModal()">Отмена</button>';
+  openModal(h);
+}
+function doStartExisting(){
+  var p=val('fSel').split('|');
+  data.running={objectId:p[0],workId:p[1],date:todayStr(),start:nowStr()};save();closeModal();toast('Работа началась: '+data.running.start);render();
+}
+function doStartNew(){
+  var addr=val('fAddr'),title=val('fTitle');
+  var o=null;
+  if(addr)o=data.objects.find(function(x){return (x.address||'').toLowerCase()===addr.toLowerCase();});
+  if(!o){o={id:uid(),address:addr,org:val('fOrg'),city:val('fCity'),street:val('fStreet'),house:val('fHouse'),building:val('fBuilding'),apartment:val('fApartment'),customer:val('fCust'),intermediary:val('fInter'),works:[]};data.objects.push(o);}
+  else{if(val('fCust'))o.customer=val('fCust');if(val('fInter'))o.intermediary=val('fInter');}
+  var w={id:uid(),title:title,type:val('fType'),desc:val('fDesc'),partner:val('fPartner'),sum:null,closed:false,closedDate:null,days:[]};
+  o.works.push(w);
+  data.running={objectId:o.id,workId:w.id,date:todayStr(),start:nowStr()};save();closeModal();toast('Работа началась: '+data.running.start);render();
+}
+function stopWork(){
+  var o=findObj(data.running.objectId),w=findWork(o,data.running.workId);
+  if(w)w.days.push({id:uid(),date:data.running.date,start:data.running.start,end:nowStr()});
+  data.running=null;save();toast('День записан');render();
+}
+function editRunning(){
+  openModal('<h3>Время начала</h3><label>Дата</label><input id="rDate" type="date" value="'+data.running.date+'"><label>Начало</label><input id="rStart" type="time" value="'+data.running.start+'"><button class="btn" onclick="saveRunning()">Сохранить</button><button class="btn grey" onclick="closeModal()">Отмена</button>');
+}
+function saveRunning(){data.running.date=val('rDate')||data.running.date;data.running.start=val('rStart')||data.running.start;save();closeModal();render();}
+
+/* ---------- ОБЪЕКТЫ ---------- */
+function renderObjects(){
+  var el=document.getElementById('viewObjects');var h='';
+  h+='<button class="btn" onclick="objectForm()">+ Новый объект</button>';
+  if(!data.objects.length)h+='<div class="empty">Объектов пока нет.</div>';
+  var sorted=data.objects.slice().sort(function(a,b){return (L.objectTotals(a).closedWorks===a.works.length&&a.works.length?1:0)-(L.objectTotals(b).closedWorks===b.works.length&&b.works.length?1:0);});
+  sorted.forEach(function(o){
+    var t=L.objectTotals(o);var allClosed=o.works.length&&o.works.every(function(w){return w.closed;});
+    h+='<div class="card tap" onclick="openObject(\''+o.id+'\')"><div class="row"><span class="name">'+esc(L.displayAddress(o))+'</span><span class="pill '+(allClosed?'closed':'open')+'">'+(allClosed?'закрыт':'открыт')+'</span></div>';
+    h+='<div class="small">'+esc(o.customer||'')+(o.intermediary?' · '+esc(o.intermediary):'')+'</div>';
+    h+='<div class="row small" style="margin-top:5px"><span>Работ: '+o.works.length+' · '+L.fmtHM(t.minutes)+'</span>'+(t.sum?'<b>'+L.fmtMoney(t.sum)+(t.perHour?' · '+L.fmtMoney(t.perHour)+'/час':'')+'</b>':'<span>без суммы</span>')+'</div></div>';
+  });
+  el.innerHTML=h;
+}
+function openObject(id){nav.objectId=id;nav.view='object';render();}
+function objectForm(o){
+  o=o||{address:'',org:'',city:'',street:'',house:'',building:'',apartment:'',customer:'',intermediary:''};
+  openModal('<h3>'+(o.id?'Объект':'Новый объект')+'</h3><div class="small">Все поля необязательные — заполняй только то, что есть.</div><label>Организация (если есть)</label><input id="oOrg" value="'+esc(o.org||'')+'"><label>Город</label><input id="oCity" value="'+esc(o.city||'')+'"><label>Улица</label><input id="oStreet" value="'+esc(o.street||'')+'"><div class="grid"><div><label>Дом</label><input id="oHouse" value="'+esc(o.house||'')+'"></div><div><label>Корпус</label><input id="oBuilding" value="'+esc(o.building||'')+'"></div></div><label>Квартира</label><input id="oApartment" value="'+esc(o.apartment||'')+'"><label>Адрес одной строкой</label><input id="oAddr" value="'+esc(o.address||'')+'"><label>Заказчик</label><input id="oCust" value="'+esc(o.customer||'')+'"><label>Посредник</label><input id="oInter" value="'+esc(o.intermediary||'')+'"><button class="btn" onclick="saveObject(\''+(o.id||'')+'\')">Сохранить</button><button class="btn grey" onclick="closeModal()">Отмена</button>');
+}
+function saveObject(id){
+  if(id){var o=findObj(id);o.address=val('oAddr');o.org=val('oOrg');o.city=val('oCity');o.street=val('oStreet');o.house=val('oHouse');o.building=val('oBuilding');o.apartment=val('oApartment');o.customer=val('oCust');o.intermediary=val('oInter');}
+  else{var n={id:uid(),address:val('oAddr'),org:val('oOrg'),city:val('oCity'),street:val('oStreet'),house:val('oHouse'),building:val('oBuilding'),apartment:val('oApartment'),customer:val('oCust'),intermediary:val('oInter'),works:[]};data.objects.push(n);nav.objectId=n.id;nav.view='object';}
+  save();closeModal();render();
+}
+function renderObject(){
+  var o=findObj();if(!o){nav.view='objects';render();return;}
+  var t=L.objectTotals(o);var h='';
+  h+='<div class="card"><div class="name">'+esc(L.displayAddress(o))+'</div><div class="small">'+esc(o.customer||'')+(o.intermediary?' · '+esc(o.intermediary):'')+'</div>';
+  h+='<div class="row small" style="margin-top:6px"><span>Всего: '+t.days+' дн. · '+L.fmtHM(t.minutes)+'</span>'+(t.sum?'<b>'+L.fmtMoney(t.sum)+'</b>':'')+'</div>';
+  if(t.perHour)h+='<div class="row small"><span>На одного: в день / в час</span><b>'+L.fmtMoney(t.perDay)+' / '+L.fmtMoney(t.perHour)+'</b></div>';
+  h+='<button class="btn grey smallbtn" onclick="objectForm(findObj())">Изменить объект</button></div>';
+  h+='<button class="btn" onclick="workForm()">+ Новая работа на объекте</button>';
+  if(!o.works.length)h+='<div class="empty">Работ пока нет. Каждая отдельная работа на объекте — как отдельная смета.</div>';
+  o.works.forEach(function(w,wi){
+    var r=L.workRates(w);
+    h+='<div class="card tap" onclick="openWork(\''+w.id+'\')"><div class="row"><span class="name">'+esc(L.workTitle(w,wi))+'</span><span class="pill '+(w.closed?'closed':'open')+'">'+(w.closed?'закрыта':'открыта')+'</span></div>';
+    h+='<div class="small">'+esc(w.type||'')+(w.partner?' · с '+esc(w.partner):'')+' · '+r.days+' дн. · '+L.fmtHM(r.minutes)+'</div>';
+    if(r.perHour)h+='<div class="row small" style="margin-top:5px"><span>'+L.fmtMoney(r.sum)+'</span><b>'+L.fmtMoney(r.perDay)+'/день · '+L.fmtMoney(r.perHour)+'/час</b></div>';
+    h+='</div>';
+  });
+  document.getElementById('viewObject').innerHTML=h;
+}
+function workForm(w){
+  w=w||{title:'',type:'Основной',desc:'',partner:''};
+  openModal('<h3>'+(w.id?'Работа':'Новая работа')+'</h3><label>Название работы (необязательно)</label><input id="wTitle" value="'+esc(w.title)+'"><label>Тип работ</label><select id="wType">'+TYPES.map(function(t){return'<option'+(t===w.type?' selected':'')+'>'+t+'</option>';}).join('')+'</select><label>Описание работ</label><textarea id="wDesc" rows="2">'+esc(w.desc||'')+'</textarea><label>С кем работал (необязательно)</label><input id="wPartner" value="'+esc(w.partner||'')+'"><button class="btn" onclick="saveWork(\''+(w.id||'')+'\')">Сохранить</button><button class="btn grey" onclick="closeModal()">Отмена</button>');
+}
+function saveWork(id){
+  var o=findObj();
+  if(id){var w=findWork(o,id);w.title=val('wTitle');w.type=val('wType');w.desc=val('wDesc');w.partner=val('wPartner');}
+  else{var n={id:uid(),title:val('wTitle'),type:val('wType'),desc:val('wDesc'),partner:val('wPartner'),sum:null,closed:false,closedDate:null,days:[]};o.works.push(n);nav.workId=n.id;nav.view='work';}
+  save();closeModal();render();
+}
+
+/* ---------- РАБОТА ---------- */
+function openWork(id){nav.workId=id;nav.view='work';render();}
+function renderWork(){
+  var o=findObj(),w=findWork(o);if(!w){nav.view='object';render();return;}
+  var r=L.workRates(w);var h='';
+  h+='<div class="card"><div class="small">'+esc(L.displayAddress(o))+'</div><div class="name">'+esc(w.title)+'</div><div class="small">'+esc(w.type||'')+(w.partner?' · с '+esc(w.partner):'')+'</div>'+(w.desc?'<div class="small" style="margin-top:4px">'+esc(w.desc)+'</div>':'');
+  h+='<div class="grid" style="margin-top:10px"><div class="card"><div class="small">Дней</div><div class="big">'+r.days+'</div></div><div class="card"><div class="small">Часов всего</div><div class="big">'+L.fmtHM(r.minutes)+'</div></div>';
+  if(r.perHour){h+='<div class="card"><div class="small">Сумма</div><div class="big">'+L.fmtMoney(r.sum)+'</div></div><div class="card"><div class="small">В час на одного</div><div class="big">'+L.fmtMoney(r.perHour)+'</div></div><div class="card"><div class="small">В день на одного</div><div class="big">'+L.fmtMoney(r.perDay)+'</div></div>';}
+  h+='</div>';
+  h+='<button class="btn grey smallbtn" onclick="workForm(findWork(findObj()))">Изменить работу</button>';
+  if(w.closed)h+='<button class="btn grey smallbtn" onclick="reopenWork()">Снова открыть работу</button>';
+  else h+='<button class="btn green" onclick="closeWorkForm()">Закрыть работу и внести сумму</button>';
+  h+='</div>';
+  h+='<div class="card"><div class="name">Дни работы</div>';
+  if(!w.days.length)h+='<div class="small">Дней пока нет. Добавь вручную или через «Начал работу» на главном экране.</div>';
+  w.days.slice().sort(function(a,b){return a.date<b.date?-1:1;}).forEach(function(d){
+    h+='<div class="listitem"><div><div>'+esc(fmtDate(d.date))+'</div><div class="small">'+esc(d.start)+' – '+esc(d.end||'…')+' · '+L.fmtHM(L.dayMinutes(d))+'</div></div><button class="iconbtn" onclick="dayForm(\''+d.id+'\')">✎</button></div>';
+  });
+  h+='<button class="btn grey smallbtn" onclick="dayForm()">+ Добавить день вручную</button></div>';
+  document.getElementById('viewWork').innerHTML=h;
+}
+function dayForm(id){
+  var w=findWork(findObj());var d=id?w.days.find(function(x){return x.id===id;}):{date:todayStr(),start:'09:00',end:'17:00'};
+  openModal('<h3>'+(id?'День':'Новый день')+'</h3><label>Дата</label><input id="dDate" type="date" value="'+d.date+'"><label>Начало</label><input id="dStart" type="time" value="'+(d.start||'')+'"><label>Конец</label><input id="dEnd" type="time" value="'+(d.end||'')+'"><button class="btn" onclick="saveDay(\''+(id||'')+'\')">Сохранить</button>'+(id?'<button class="btn red" onclick="delDay(\''+id+'\')">Удалить день</button>':'')+'<button class="btn grey" onclick="closeModal()">Отмена</button>');
+}
+function saveDay(id){
+  var w=findWork(findObj());
+  if(id){var d=w.days.find(function(x){return x.id===id;});d.date=val('dDate');d.start=val('dStart');d.end=val('dEnd');}
+  else w.days.push({id:uid(),date:val('dDate'),start:val('dStart'),end:val('dEnd')});
+  save();closeModal();render();
+}
+function delDay(id){var w=findWork(findObj());w.days=w.days.filter(function(x){return x.id!==id;});save();closeModal();render();}
+function closeWorkForm(){
+  openModal('<h3>Закрыть работу</h3><label>Сумма за работу, ₽ (только твой доход)</label><input id="cSum" type="number" inputmode="numeric" placeholder="Например: 48950"><label>Дата закрытия</label><input id="cDate" type="date" value="'+todayStr()+'"><button class="btn green" onclick="doCloseWork()">Закрыть работу</button><button class="btn grey" onclick="closeModal()">Отмена</button>');
+}
+function doCloseWork(){
+  var w=findWork(findObj());var s=parseFloat(val('cSum'));
+  if(isNaN(s)||s<=0){toast('Введи сумму');return;}
+  w.sum=s;w.closed=true;w.closedDate=val('cDate')||todayStr();save();closeModal();toast('Работа закрыта');render();
+}
+function reopenWork(){var w=findWork(findObj());w.closed=false;w.sum=null;w.closedDate=null;save();render();}
+
+/* ---------- МЕСЯЦ ---------- */
+function renderMonth(){
+  var el=document.getElementById('viewMonth');var h='';
+  h+='<div class="seg"><button class="'+(nav.period==='month'?'on':'')+'" onclick="nav.period=\'month\';render()">По месяцам</button><button class="'+(nav.period==='year'?'on':'')+'" onclick="nav.period=\'year\';render()">По годам</button></div>';
+  var rows=L.periodSummary(data,nav.period).slice().reverse();
+  if(!rows.length)h+='<div class="empty">Пока нет закрытых работ — сводка появится сама, когда закроешь первую работу с суммой.</div>';
+  rows.forEach(function(p){
+    var title=nav.period==='year'?p.key+' год':MN[+p.key.slice(5,7)-1]+' '+p.key.slice(0,4);
+    h+='<div class="card"><div class="name">'+esc(title)+'</div><div class="grid" style="margin-top:8px">';
+    h+='<div class="card"><div class="small">Заработано</div><div class="big">'+L.fmtMoney(p.sum)+'</div></div>';
+    h+='<div class="card"><div class="small">Часов всего</div><div class="big">'+L.fmtHM(p.minutes)+'</div></div>';
+    h+='<div class="card"><div class="small">В день на одного</div><div class="big">'+L.fmtMoney(p.perDay)+'</div></div>';
+    h+='<div class="card"><div class="small">В час на одного</div><div class="big">'+L.fmtMoney(p.perHour)+'</div></div>';
+    h+='</div><div class="small" style="margin-top:7px">Работ: '+p.works+' (закрыто '+p.closedWorks+') · дней: '+p.days+'</div></div>';
+  });
+  h+='<div class="small">Месяц считается по дате закрытия работы. Суммы — только твой доход, без расходов.</div>';
+  el.innerHTML=h;
+}
+
+/* ---------- ГРАФИКИ ---------- */
+function renderCharts(){
+  var el=document.getElementById('viewCharts');var h='';
+  var months=L.periodSummary(data,'month');
+  h+='<div class="card"><div class="name">Заработок по месяцам</div>';
+  if(!months.length)h+='<div class="small">Появится после первой закрытой работы.</div>';
+  else{
+    var mx=Math.max.apply(null,months.map(function(m){return m.sum;}))||1;
+    h+='<div class="bars">'+months.map(function(m){return'<i style="height:'+Math.max(3,Math.round(m.sum/mx*100))+'%"></i>';}).join('')+'</div>';
+    h+='<div class="barlab">'+months.map(function(m){return'<span>'+m.key.slice(5,7)+'.'+m.key.slice(2,4)+'</span>';}).join('')+'</div>';
+    h+='<div class="small">'+months.map(function(m){return MN[+m.key.slice(5,7)-1].slice(0,3)+' — '+L.fmtMoney(m.sum);}).join(' · ')+'</div>';
+  }
+  h+='</div>';
+  var avg=L.averageRate(data);
+  h+='<div class="card"><div class="row"><span>Твоя средняя ставка</span><span class="big">'+L.fmtMoney(avg)+'/час</span></div><div class="small">Вся сумма закрытых работ, делённая на все их часы.</div></div>';
+  var rat=L.rating(data);
+  h+='<div class="card"><div class="name">₽/час по работам — где выгодно</div>';
+  if(!rat.length)h+='<div class="small">Рейтинг появится после закрытых работ с суммой.</div>';
+  else{
+    var mx2=rat[0].perHour||1;
+    rat.forEach(function(r){
+      var low=avg&&r.perHour<avg;
+      h+='<div class="small" style="color:var(--text)">'+esc(r.object)+' — '+esc(r.title)+'<br><b>'+L.fmtMoney(r.perHour)+'/час</b> · '+L.fmtMoney(r.perDay)+'/день · '+L.fmtMoney(r.sum)+'</div><div class="hbar'+(low?' low':'')+'" style="width:'+Math.max(4,Math.round(r.perHour/mx2*100))+'%"></div>';
+    });
+    h+='<div class="small">Красная полоса — ниже твоей средней ставки.</div>';
+  }
+  h+='</div>';
+  el.innerHTML=h;
+}
+
+/* ---------- НАСТРОЙКИ ---------- */
+function renderSettings(){
+  var th=data.settings.theme||'soft';
+  function opt(id,name,desc,sw){return'<button class="btn grey themeopt" onclick="setTheme(\''+id+'\')"><span class="sw" style="background:'+sw+'"></span><span><b>'+name+'</b><br><span class="small">'+desc+'</span></span>'+(th===id?'<span style="margin-left:auto">✓</span>':'')+'</button>';}
+  var h='<div class="card"><div class="name">Тема оформления</div>';
+  h+=opt('light','Светлая','Обычная светлая тема','#f4f6f8');
+  h+=opt('dark','Тёмная','Для вечера и тёмных помещений','#1c242e');
+  h+=opt('soft','Мягкая','Тёплый бумажный фон, не давит на глаз','#f3efe6');
+  h+='</div>';
+  h+='<div class="card"><div class="name">Бэкап журнала</div><div class="small">Сохрани текст бэкапа себе (в заметки или мессенджер), чтобы не потерять журнал при смене телефона.</div>';
+  h+='<button class="btn" onclick="doBackup()">Поделиться бэкапом</button>';
+  h+='<button class="btn grey" onclick="importForm()">Импорт из бэкапа</button></div>';
+  h+='<div class="card"><div class="name">О программе</div><div class="small">Журнал работ 1.1.0. Данные хранятся только в телефоне. Прибыль считается только на тебя; расходы не учитываются.</div>';
+  h+='<button class="btn red" onclick="resetForm()">Сбросить все данные</button></div>';
+  document.getElementById('viewSettings').innerHTML=h;
+}
+function setTheme(t){data.settings.theme=t;save();applyTheme();render();}
+function doBackup(){share(JSON.stringify(data));}
+function importForm(){openModal('<h3>Импорт бэкапа</h3><div class="small">Вставь текст бэкапа. Текущие данные будут заменены.</div><textarea id="impText" rows="8"></textarea><button class="btn" onclick="doImport()">Импортировать</button><button class="btn grey" onclick="closeModal()">Отмена</button>');}
+function doImport(){
+  try{var d=JSON.parse(val('impText'));if(!d||!d.objects)throw 0;data=d;if(!data.settings)data.settings={theme:'soft'};save();applyTheme();closeModal();toast('Импортировано');nav.view='today';render();}
+  catch(e){toast('Не получилось: проверь текст бэкапа');}
+}
+function resetForm(){openModal('<h3>Сбросить всё?</h3><div class="small">Все объекты, работы и дни будут удалены без возврата. Сначала сделай бэкап, если данные нужны.</div><button class="btn red" onclick="doReset()">Да, удалить всё</button><button class="btn grey" onclick="closeModal()">Отмена</button>');}
+function doReset(){data={objects:[],running:null,settings:data.settings};save();closeModal();nav.view='today';render();}
+
+setInterval(function(){if(nav.view==='today'&&data.running)renderToday();},60000);
+render();
+/* ===== Обновления из GitHub Releases (как в Смета PRO) ===== */
+function updCmpVer(a,b){var pa=String(a).split('.'),pb=String(b).split('.');var len=Math.max(pa.length,pb.length);for(var i=0;i<len;i++){var va=i<pa.length?parseInt(pa[i],10)||0:0,vb=i<pb.length?parseInt(pb[i],10)||0:0;if(va!==vb)return va<vb?-1:1;}return 0;}
+function updIsNewer(cand,inst){return updCmpVer(cand,inst)>0;}
+function updFmtSize(bytes){if(bytes==null||bytes<=0)return '';if(bytes<1048576)return Math.round(bytes/1024)+' КБ';return (bytes/1048576).toFixed(1).replace('.',',')+' МБ';}
+function updHasBridge(){try{return typeof Android!=='undefined'&&Android&&!!Android.updVersion;}catch(e){return false;}}
+function updEnabled(){try{var v=localStorage.getItem('workjournal_upd_enabled');return v===null?true:v==='1';}catch(e){return true;}}
+function updSetEnabled(v){try{localStorage.setItem('workjournal_upd_enabled',v?'1':'0');}catch(e){}}
+var updInstalled=null,updCandidate=null,updStatus='idle',updAutoDone=false,updAutoPending=false,updProgress=null,updStatusText='';
+function updLoadInstalled(){try{if(updHasBridge())updInstalled=JSON.parse(Android.updVersion());}catch(e){}try{var b=document.getElementById('upd-ver');if(b)b.textContent=(updInstalled&&updInstalled.name)?updInstalled.name:'1.1.0';}catch(e){}}
+function updEnsureOv(){var ov=document.getElementById('upd-ov');if(ov)return ov;ov=document.createElement('div');ov.id='upd-ov';ov.style.cssText='position:fixed;inset:0;z-index:200;background:rgba(15,23,42,.55);display:none;align-items:center;justify-content:center;padding:20px;';ov.innerHTML='<div id="upd-box" style="background:#fff;color:#0f172a;border-radius:16px;max-width:420px;width:100%;padding:20px;box-shadow:0 10px 30px rgba(0,0,0,.35);"></div>';ov.addEventListener('click',function(e){if(e.target===ov)updClose();});document.body.appendChild(ov);return ov;}
+function updClose(){var ov=document.getElementById('upd-ov');if(ov)ov.style.display='none';if(updStatus==='downloading')updStatus='idle';}
+function updEsc(s){return String(s==null?'':s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');}
+function updRender(){
+  var box=document.getElementById('upd-box');if(!box)return;
+  var inst=(updInstalled&&updInstalled.name)?updEsc(updInstalled.name):'неизвестна';
+  var html='<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:10px;"><b style="font-size:18px;">Обновления программы</b><button id="upd-x" style="border:0;background:#f1f5f9;border-radius:50%;width:32px;height:32px;font-size:18px;cursor:pointer;">×</button></div><p style="margin:0 0 12px;color:#475569;">Установлена версия: <b>'+inst+'</b></p>';
+  if(updStatus==='checking'){html+='<p style="margin:0 0 12px;">Проверка обновлений…</p>';}
+  else if(updStatus==='current'){html+='<p style="margin:0 0 12px;">У вас актуальная версия.</p>';}
+  else if(updStatus==='available'&&updCandidate){html+='<div style="border:2px solid #16a34a;background:#dcfce7;border-radius:12px;padding:14px;margin-bottom:12px;"><div style="font-size:15px;margin-bottom:4px;">Доступна новая версия</div><div style="font-size:22px;font-weight:700;margin-bottom:4px;">'+updEsc(updCandidate.version)+'</div><div style="color:#166534;margin-bottom:12px;">Размер: '+updFmtSize(updCandidate.size)+'</div><button id="upd-go" style="width:100%;border:0;background:#16a34a;color:#fff;font-weight:700;font-size:16px;padding:12px;border-radius:10px;cursor:pointer;">Обновить</button></div>';}
+  else if(updStatus==='downloading'){var p=updProgress||{done:0,total:0,kbps:0};var pct=p.total>0?Math.floor(p.done*100/p.total):0;var spd=p.kbps>=1024?(p.kbps/1024).toFixed(1).replace('.',',')+' МБ/с':p.kbps+' КБ/с';html+='<p style="margin:0 0 8px;">Скачивание обновления…</p><div style="background:#e2e8f0;border-radius:8px;height:14px;overflow:hidden;margin-bottom:8px;"><div id="upd-bar" style="background:#16a34a;height:100%;width:'+pct+'%;"></div></div><p id="upd-ptxt" style="margin:0 0 12px;color:#475569;">'+(p.total>0?updFmtSize(p.done)+' из '+updFmtSize(p.total)+' • '+pct+'% • '+spd:updFmtSize(p.done)+' • '+spd)+'</p>';}
+  else if(updStatus==='downloaded'){html+='<p style="margin:0 0 12px;">Обновление скачано'+(updCandidate?' — версия '+updEsc(updCandidate.version):'')+'. Установить его?</p><button id="upd-install" style="width:100%;border:0;background:#16a34a;color:#fff;font-weight:700;font-size:16px;padding:12px;border-radius:10px;cursor:pointer;margin-bottom:8px;">Установить</button><button id="upd-later" style="width:100%;border:1px solid #cbd5e1;background:#fff;font-size:15px;padding:10px;border-radius:10px;cursor:pointer;">Позже</button>';}
+  else if(updStatus==='installing'){html+='<p style="margin:0 0 12px;">Открываю установщик… Если установка не началась, разрешите установку из неизвестных источников для «Журнала работ» в настройках телефона.</p>';}
+  else if(updStatus==='error'){html+='<p style="margin:0 0 12px;color:#b91c1c;">'+updEsc(updStatusText)+'</p><button id="upd-retry" style="width:100%;border:0;background:#16a34a;color:#fff;font-weight:700;font-size:15px;padding:11px;border-radius:10px;cursor:pointer;">Повторить проверку</button>';}
+  html+='<label style="display:flex;gap:10px;align-items:center;font-size:15px;margin-top:14px;"><input type="checkbox" id="upd-chk" style="width:20px;height:20px;flex:none;">Получать обновления</label><p style="margin:6px 0 0;color:#64748b;font-size:13px;">Автоматическая проверка — при запуске. Вручную — по нажатию на версию в шапке.</p>';
+  box.innerHTML=html;
+  var x=document.getElementById('upd-x');if(x)x.onclick=updClose;
+  var chk=document.getElementById('upd-chk');if(chk){chk.checked=updEnabled();chk.onchange=function(){updSetEnabled(chk.checked);};}
+  var go=document.getElementById('upd-go');if(go)go.onclick=updStartDownload;
+  var ins=document.getElementById('upd-install');if(ins)ins.onclick=updDoInstall;
+  var lat=document.getElementById('upd-later');if(lat)lat.onclick=updClose;
+  var rt=document.getElementById('upd-retry');if(rt)rt.onclick=function(){updOpen();};
+}
+function updShow(status,text){updStatus=status;if(text)updStatusText=text;updRender();}
+function updOpen(){updEnsureOv();document.getElementById('upd-ov').style.display='flex';if(!updHasBridge()){updShow('error','Проверка обновлений доступна только в приложении.');return;}updShow('checking');try{Android.updCheck();}catch(e){updShow('error','Не удалось начать проверку.');}}
+function updOpenAvailable(){updEnsureOv();document.getElementById('upd-ov').style.display='flex';updShow('available');}
+window.__updCheckResult=function(res){
+  try{
+    if(updAutoPending){updAutoPending=false;if(res&&res.ok&&updInstalled&&updIsNewer(res.version,updInstalled.name)){updCandidate=res;updOpenAvailable();}return;}
+    if(!res||!res.ok){updShow('error',(res&&res.error)||'Не удалось проверить обновления.');return;}
+    updCandidate=res;
+    if(updInstalled&&updIsNewer(res.version,updInstalled.name))updShow('available');else updShow('current');
+  }catch(e){updShow('error','Ошибка проверки обновлений.');}
+};
+function updStartDownload(){if(updStatus==='downloading'||!updCandidate)return;updProgress={done:0,total:updCandidate.size||0,kbps:0};updShow('downloading');try{Android.updDownload(updCandidate.href);}catch(e){updShow('error','Не удалось начать скачивание.');}}
+window.__updProgress=function(done,total,kbps){if(updStatus!=='downloading')return;updProgress={done:done,total:total,kbps:kbps};var bar=document.getElementById('upd-bar');var txt=document.getElementById('upd-ptxt');if(bar&&total>0)bar.style.width=Math.floor(done*100/total)+'%';if(txt){var spd=kbps>=1024?(kbps/1024).toFixed(1).replace('.',',')+' МБ/с':kbps+' КБ/с';txt.textContent=total>0?updFmtSize(done)+' из '+updFmtSize(total)+' • '+Math.floor(done*100/total)+'% • '+spd:updFmtSize(done)+' • '+spd;}};
+window.__updDownloadDone=function(res){if(!res||!res.ok){updShow('error',(res&&res.error)||'Не удалось скачать обновление.');return;}if(updCandidate)updCandidate.version=res.versionName||updCandidate.version;updShow('downloaded');};
+function updDoInstall(){if(updStatus==='installing')return;updShow('installing');try{Android.updInstall();}catch(e){updShow('error','Не удалось начать установку.');}}
+function updAutoCheck(){if(updAutoDone||!updEnabled()||!updHasBridge())return;updAutoDone=true;updAutoPending=true;try{Android.updCheck();}catch(e){updAutoPending=false;}}
+try{updLoadInstalled();var ub=document.getElementById('upd-ver');if(ub)ub.onclick=function(){updOpen();};setTimeout(updAutoCheck,1500);}catch(e){}
+</script></body></html>
