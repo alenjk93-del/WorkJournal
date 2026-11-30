@@ -51,10 +51,14 @@ label{font-size:13px;color:var(--muted);display:block;margin-top:8px}
 .seg{display:flex;gap:6px;margin:10px 0}
 .seg button{flex:1;border:1px solid var(--border);background:var(--card);color:var(--text);border-radius:10px;padding:11px 2px;font-size:13.5px;min-height:44px}
 .seg button.on{background:var(--accent);color:var(--accent-t);font-weight:700;border-color:var(--accent)}
+.datehead{margin:16px 2px 2px;font-weight:800;font-size:15px}
+.datehead .small{font-weight:400}
+.filebtns{display:flex;gap:6px;flex-wrap:wrap;margin-top:6px}
+.filebtns button{flex:1 1 30%;min-width:96px}
 .themeopt{display:flex;align-items:center;gap:10px;width:100%;text-align:left}
 .sw{width:34px;height:34px;border-radius:10px;border:1px solid var(--border);flex:none}
 </style></head><body>
-<div class="top"><button class="back" id="backBtn" onclick="goBack()">‹</button><div class="title" id="topTitle">Журнал работ</div><div class="ver" id="upd-ver">1.2.0</div></div>
+<div class="top"><button class="back" id="backBtn" onclick="goBack()">‹</button><div class="title" id="topTitle">Журнал работ</div><div class="ver" id="upd-ver">1.3.0</div></div>
 <div class="wrap">
 <div class="view" id="viewToday"></div>
 <div class="view" id="viewObjects"></div>
@@ -167,13 +171,12 @@ function startForm(){
   var h='<h3>Начал работу</h3>';
   if(opts)h+='<label>Объект и работа</label><select id="fSel">'+opts+'</select><button class="btn green" onclick="doStartExisting()">▶ Начать ('+nowStr()+')</button><div class="small" style="text-align:center">— или новая работа —</div>';
   h+='<label>Организация (если есть, необязательно)</label><input id="fOrg">';
-  h+='<label>Город (необязательно)</label><input id="fCity" placeholder="Например: Рязань">';
+  h+='<label>Город (необязательно)</label><input id="fCity">';
   h+='<label>Улица (необязательно)</label><input id="fStreet">';
   h+='<div class="grid"><div><label>Дом</label><input id="fHouse"></div><div><label>Корпус</label><input id="fBuilding"></div></div>';
   h+='<label>Квартира (необязательно)</label><input id="fApartment">';
-  h+='<label>Адрес одной строкой (необязательно)</label><input id="fAddr" placeholder="Например: Велье 72">';
   h+='<label>Заказчик</label><input id="fCust"><label>Посредник</label><input id="fInter">';
-  h+='<label>Название работы (необязательно)</label><input id="fTitle" placeholder="Например: Канализация в траншеях">';
+  h+='<label>Название работы (необязательно)</label><input id="fTitle">';
   h+='<label>Тип работ</label><select id="fType">'+TYPES.map(function(t){return'<option>'+t+'</option>';}).join('')+'</select>';
   h+='<label>Описание работ</label><textarea id="fDesc" rows="2"></textarea>';
   h+='<label>С кем работал (необязательно)</label><input id="fPartner">';
@@ -186,10 +189,12 @@ function doStartExisting(){
   data.running={objectId:p[0],workId:p[1],date:todayStr(),start:nowStr()};save();closeModal();toast('Работа началась: '+data.running.start);render();
 }
 function doStartNew(){
-  var addr=val('fAddr'),title=val('fTitle');
+  var title=val('fTitle');
+  var parts={org:val('fOrg'),city:val('fCity'),street:val('fStreet'),house:val('fHouse'),building:val('fBuilding'),apartment:val('fApartment')};
+  var comp=L.composeAddress(parts);
   var o=null;
-  if(addr)o=data.objects.find(function(x){return (x.address||'').toLowerCase()===addr.toLowerCase();});
-  if(!o){o={id:uid(),address:addr,org:val('fOrg'),city:val('fCity'),street:val('fStreet'),house:val('fHouse'),building:val('fBuilding'),apartment:val('fApartment'),customer:val('fCust'),intermediary:val('fInter'),works:[]};data.objects.push(o);}
+  if(comp)o=data.objects.find(function(x){return L.composeAddress(x).toLowerCase()===comp.toLowerCase()||(x.address||'').toLowerCase()===comp.toLowerCase();});
+  if(!o){o={id:uid(),createdDate:todayStr(),address:'',org:parts.org,city:parts.city,street:parts.street,house:parts.house,building:parts.building,apartment:parts.apartment,customer:val('fCust'),intermediary:val('fInter'),works:[]};data.objects.push(o);}
   else{if(val('fCust'))o.customer=val('fCust');if(val('fInter'))o.intermediary=val('fInter');}
   var w={id:uid(),title:title,type:val('fType'),desc:val('fDesc'),partner:val('fPartner'),sum:null,closed:false,closedDate:null,days:[]};
   o.works.push(w);
@@ -206,27 +211,64 @@ function editRunning(){
 function saveRunning(){data.running.date=val('rDate')||data.running.date;data.running.start=val('rStart')||data.running.start;save();closeModal();render();}
 
 /* ---------- ОБЪЕКТЫ ---------- */
+/* Поиск и фильтры в шапке списка объектов (1.3.0) + группировка по датам. */
+var objFilter={q:'',sum:'all',time:'all',sort:'date'};
+var foreignFilter={q:'',sum:'all',time:'all',sort:'date'};
+var SUM_OPTS=[['all','Все суммы'],['none','Без суммы'],['with','С суммой'],['lt10000','До 10 000 ₽'],['b10000_50000','10 000–50 000 ₽'],['gt50000','Больше 50 000 ₽']];
+var TIME_OPTS=[['all','Любое время'],['none','Без времени'],['lt60','До 1 часа'],['b60_480','1–8 часов'],['gt480','Больше 8 часов']];
+var SORT_OPTS=[['date','Сначала новые по дате'],['sumDesc','По сумме: больше'],['sumAsc','По сумме: меньше'],['minutesDesc','По времени: больше'],['minutesAsc','По времени: меньше']];
+function selOpts(list,cur){return list.map(function(p){return'<option value="'+p[0]+'"'+(p[0]===cur?' selected':'')+'>'+p[1]+'</option>';}).join('');}
+function filterHeaderHTML(kind,st){
+  return '<div class="card"><div class="name">Поиск и фильтры</div>'
+  +'<label>Поиск по ключевым словам</label><input id="'+kind+'Q" value="'+esc(st.q)+'" oninput="setFilterQ(\''+kind+'\',this.value)">'
+  +'<label>Сумма за объект</label><select onchange="setFilterSel(\''+kind+'\',\'sum\',this.value)">'+selOpts(SUM_OPTS,st.sum)+'</select>'
+  +'<label>Время на объекте</label><select onchange="setFilterSel(\''+kind+'\',\'time\',this.value)">'+selOpts(TIME_OPTS,st.time)+'</select>'
+  +'<label>Сортировка</label><select onchange="setFilterSel(\''+kind+'\',\'sort\',this.value)">'+selOpts(SORT_OPTS,st.sort)+'</select>'
+  +'<div class="row small" style="margin-top:8px"><span id="'+kind+'Count"></span><button class="iconbtn" style="min-width:auto;padding:0 12px" onclick="resetFilter(\''+kind+'\')">Сбросить</button></div></div>';
+}
+function filterState(kind){return kind==='obj'?objFilter:foreignFilter;}
+function setFilterQ(kind,v){filterState(kind).q=v;if(kind==='obj')refreshObjList();else refreshForeignList();}
+function setFilterSel(kind,key,v){filterState(kind)[key]=v;if(kind==='obj')refreshObjList();else refreshForeignList();}
+function resetFilter(kind){var st=filterState(kind);st.q='';st.sum='all';st.time='all';st.sort='date';render();}
+function objectCardHTML(o,isForeign){
+  var t=L.objectTotals(o);var allClosed=o.works.length&&o.works.every(function(w){return w.closed;});
+  var h='<div class="card'+(isForeign?'':' tap')+'"'+(isForeign?'':' onclick="openObject(\''+o.id+'\')"')+'><div class="row"><span class="name">'+esc(L.displayAddress(o))+'</span><span class="rowend"><span class="pill '+(allClosed?'closed':'open')+'">'+(allClosed?'закрыт':'открыт')+'</span>'+(isForeign?'':'<button class="iconbtn red" title="Удалить объект" onclick="event.stopPropagation();delObjectForm(\''+o.id+'\')">🗑</button>')+'</span></div>';
+  h+='<div class="small">'+esc(o.customer||'')+(o.intermediary?' · '+esc(o.intermediary):'')+'</div>';
+  h+='<div class="row small" style="margin-top:5px"><span>Работ: '+o.works.length+' · '+L.fmtHM(t.minutes)+'</span>'+(t.sum?'<b>'+L.fmtMoney(t.sum)+(t.perHour?' · '+L.fmtMoney(t.perHour)+'/час':'')+'</b>':'<span>без суммы</span>')+'</div></div>';
+  return h;
+}
+function groupedObjectsHTML(objects,st,isForeign){
+  var filtered=L.filterObjects(objects,{query:st.q,sumMode:st.sum,timeMode:st.time,sort:st.sort});
+  var h='';
+  if(!objects.length)h+='<div class="empty">Объектов пока нет.</div>';
+  else if(!filtered.length)h+='<div class="empty">По поиску и фильтрам ничего не нашлось.</div>';
+  L.groupObjectsByDate(filtered).forEach(function(g){
+    var mins=0;g.objects.forEach(function(o){mins+=L.objectMinutesOnDate(o,g.date);});
+    h+='<div class="datehead">'+(g.date?esc(fmtDate(g.date)):'Без даты')+'<div class="small">объектов: '+g.objects.length+(g.date&&mins?' · время в эту дату: '+L.fmtHM(mins):'')+'</div></div>';
+    g.objects.forEach(function(o){h+=objectCardHTML(o,isForeign);});
+  });
+  return{html:h,shown:filtered.length};
+}
+function refreshObjList(){
+  var el=document.getElementById('objList');if(!el)return;
+  var r=groupedObjectsHTML(data.objects,objFilter,false);el.innerHTML=r.html;
+  var c=document.getElementById('objCount');if(c)c.textContent='Показано объектов: '+r.shown+' из '+data.objects.length;
+}
 function renderObjects(){
   var el=document.getElementById('viewObjects');var h='';
   h+='<button class="btn" onclick="objectForm()">+ Новый объект</button>';
-  if(!data.objects.length)h+='<div class="empty">Объектов пока нет.</div>';
-  var sorted=data.objects.slice().sort(function(a,b){return (L.objectTotals(a).closedWorks===a.works.length&&a.works.length?1:0)-(L.objectTotals(b).closedWorks===b.works.length&&b.works.length?1:0);});
-  sorted.forEach(function(o){
-    var t=L.objectTotals(o);var allClosed=o.works.length&&o.works.every(function(w){return w.closed;});
-    h+='<div class="card tap" onclick="openObject(\''+o.id+'\')"><div class="row"><span class="name">'+esc(L.displayAddress(o))+'</span><span class="rowend"><span class="pill '+(allClosed?'closed':'open')+'">'+(allClosed?'закрыт':'открыт')+'</span><button class="iconbtn red" title="Удалить объект" onclick="event.stopPropagation();delObjectForm(\''+o.id+'\')">🗑</button></span></div>';
-    h+='<div class="small">'+esc(o.customer||'')+(o.intermediary?' · '+esc(o.intermediary):'')+'</div>';
-    h+='<div class="row small" style="margin-top:5px"><span>Работ: '+o.works.length+' · '+L.fmtHM(t.minutes)+'</span>'+(t.sum?'<b>'+L.fmtMoney(t.sum)+(t.perHour?' · '+L.fmtMoney(t.perHour)+'/час':'')+'</b>':'<span>без суммы</span>')+'</div></div>';
-  });
-  el.innerHTML=h;
+  h+=filterHeaderHTML('obj',objFilter);
+  h+='<div id="objList"></div>';
+  el.innerHTML=h;refreshObjList();
 }
 function openObject(id){nav.objectId=id;nav.view='object';render();}
 function objectForm(o){
   o=o||{address:'',org:'',city:'',street:'',house:'',building:'',apartment:'',customer:'',intermediary:''};
-  openModal('<h3>'+(o.id?'Объект':'Новый объект')+'</h3><div class="small">Все поля необязательные — заполняй только то, что есть.</div><label>Организация (если есть)</label><input id="oOrg" value="'+esc(o.org||'')+'"><label>Город</label><input id="oCity" value="'+esc(o.city||'')+'"><label>Улица</label><input id="oStreet" value="'+esc(o.street||'')+'"><div class="grid"><div><label>Дом</label><input id="oHouse" value="'+esc(o.house||'')+'"></div><div><label>Корпус</label><input id="oBuilding" value="'+esc(o.building||'')+'"></div></div><label>Квартира</label><input id="oApartment" value="'+esc(o.apartment||'')+'"><label>Адрес одной строкой</label><input id="oAddr" value="'+esc(o.address||'')+'"><label>Заказчик</label><input id="oCust" value="'+esc(o.customer||'')+'"><label>Посредник</label><input id="oInter" value="'+esc(o.intermediary||'')+'"><button class="btn" onclick="saveObject(\''+(o.id||'')+'\')">Сохранить</button>'+(o.id?'<button class="btn red" onclick="delObjectForm(\''+o.id+'\')">Удалить объект</button>':'')+'<button class="btn grey" onclick="closeModal()">Отмена</button>');
+  openModal('<h3>'+(o.id?'Объект':'Новый объект')+'</h3><div class="small">Все поля необязательные — заполняй только то, что есть.</div><label>Организация (если есть)</label><input id="oOrg" value="'+esc(o.org||'')+'"><label>Город</label><input id="oCity" value="'+esc(o.city||'')+'"><label>Улица</label><input id="oStreet" value="'+esc(o.street||'')+'"><div class="grid"><div><label>Дом</label><input id="oHouse" value="'+esc(o.house||'')+'"></div><div><label>Корпус</label><input id="oBuilding" value="'+esc(o.building||'')+'"></div></div><label>Квартира</label><input id="oApartment" value="'+esc(o.apartment||'')+'"><label>Заказчик</label><input id="oCust" value="'+esc(o.customer||'')+'"><label>Посредник</label><input id="oInter" value="'+esc(o.intermediary||'')+'"><button class="btn" onclick="saveObject(\''+(o.id||'')+'\')">Сохранить</button>'+(o.id?'<button class="btn red" onclick="delObjectForm(\''+o.id+'\')">Удалить объект</button>':'')+'<button class="btn grey" onclick="closeModal()">Отмена</button>');
 }
 function saveObject(id){
-  if(id){var o=findObj(id);o.address=val('oAddr');o.org=val('oOrg');o.city=val('oCity');o.street=val('oStreet');o.house=val('oHouse');o.building=val('oBuilding');o.apartment=val('oApartment');o.customer=val('oCust');o.intermediary=val('oInter');}
-  else{var n={id:uid(),address:val('oAddr'),org:val('oOrg'),city:val('oCity'),street:val('oStreet'),house:val('oHouse'),building:val('oBuilding'),apartment:val('oApartment'),customer:val('oCust'),intermediary:val('oInter'),works:[]};data.objects.push(n);nav.objectId=n.id;nav.view='object';}
+  if(id){var o=findObj(id);o.org=val('oOrg');o.city=val('oCity');o.street=val('oStreet');o.house=val('oHouse');o.building=val('oBuilding');o.apartment=val('oApartment');o.customer=val('oCust');o.intermediary=val('oInter');}
+  else{var n={id:uid(),createdDate:todayStr(),address:'',org:val('oOrg'),city:val('oCity'),street:val('oStreet'),house:val('oHouse'),building:val('oBuilding'),apartment:val('oApartment'),customer:val('oCust'),intermediary:val('oInter'),works:[]};data.objects.push(n);nav.objectId=n.id;nav.view='object';}
   save();closeModal();render();
 }
 function renderObject(){
@@ -310,7 +352,7 @@ function delWorkForm(id){
 }
 function doDelWork(id){var o=findObj();if(!o)return;if(L.deleteWork(data,o.id,id)){save();toast('Работа удалена');}closeModal();nav.workId=null;nav.view='object';render();}
 function closeWorkForm(){
-  openModal('<h3>Закрыть работу</h3><label>Сумма за работу, ₽ (только твой доход)</label><input id="cSum" type="number" inputmode="numeric" placeholder="Например: 48950"><label>Дата закрытия</label><input id="cDate" type="date" value="'+todayStr()+'"><button class="btn green" onclick="doCloseWork()">Закрыть работу</button><button class="btn grey" onclick="closeModal()">Отмена</button>');
+  openModal('<h3>Закрыть работу</h3><label>Сумма за работу, ₽ (только твой доход)</label><input id="cSum" type="number" inputmode="numeric"><label>Дата закрытия</label><input id="cDate" type="date" value="'+todayStr()+'"><button class="btn green" onclick="doCloseWork()">Закрыть работу</button><button class="btn grey" onclick="closeModal()">Отмена</button>');
 }
 function doCloseWork(){
   var w=findWork(findObj());var s=parseFloat(val('cSum'));
@@ -380,23 +422,128 @@ function snapshotOwn(name,source){
   var e={id:uid(),name:name||('Мой журнал '+nowStamp()),created:nowStamp(),source:source||'own',data:{objects:deepCopy(data.objects)}};
   cat.entries.unshift(e);saveCat();return e;
 }
+/* Папка каталога на телефоне (1.3.0), как «Папка смет» в Смета PRO:
+   «Создать каталог» создаёт папку «Журнал работ» в корне памяти
+   (нужен доступ ко всем файлам), либо папка выбирается вручную в
+   системном выборе и запоминается. Экспорт файла — либо прямо в эту
+   папку, либо с выбором места (системный диалог). Импорт — из файла. */
+var folderRel='';
+var fileImportMode='catalog';
+function hasFolderBridge(){try{return typeof Android!=='undefined'&&Android&&!!Android.folderStatus;}catch(e){return false;}}
+function folderStatus(){try{return JSON.parse(Android.folderStatus());}catch(e){return{configured:false};}}
+function folderList(rel){try{return JSON.parse(Android.folderList(rel||''));}catch(e){return{ok:false,entries:[]};}}
+function folderCall(method){try{var args=Array.prototype.slice.call(arguments,1);return JSON.parse(Android[method].apply(Android,args));}catch(e){return{ok:false,error:String(e)};}}
+function journalFileName(base){
+  var s=String(base||'Журнал работ').replace(/[\\/:*?"<>|]/g,' ').replace(/\s+/g,' ').trim()||'Журнал работ';
+  return s+' '+nowStamp().replace(' ','-').replace(':','-')+'.json';
+}
+function fmtSize(b){if(!b)return'0 КБ';if(b<1048576)return Math.round(b/1024)+' КБ';return (b/1048576).toFixed(1).replace('.',',')+' МБ';}
+window.__folderPicked=function(ok){if(ok){folderRel='';toast('Папка каталога выбрана');}if(nav.view==='catalog')render();};
+window.__folderAutoCreated=function(){folderRel='';toast('Каталог создан');if(nav.view==='catalog')render();};
+window.__fileOpened=function(text,name){
+  if(text==null)return;
+  try{
+    var d=JSON.parse(text);if(!d||!d.objects)throw 0;
+    if(fileImportMode==='main'){
+      data=d;if(!data.settings)data.settings={theme:'soft'};save();applyTheme();toast('Импортировано из файла');nav.view='today';render();
+    }else{
+      var nm=String(name||'').replace(/\.json$/i,'').trim()||('Импорт '+nowStamp());
+      cat.entries.unshift({id:uid(),name:nm,created:nowStamp(),source:'import',data:{objects:d.objects}});saveCat();toast('Добавлено в каталог');nav.view='catalog';render();
+    }
+  }catch(e){toast('Не получилось: в файле нет журнала');}
+};
+function createCatalog(){
+  if(!hasFolderBridge()){toast('Доступно только в приложении');return;}
+  var r=folderCall('folderAutoCreate');
+  if(r.ok){folderRel='';toast('Каталог создан');render();}
+  else if(r.needsPermission){toast('Разреши доступ ко всем файлам — папка создастся сама');}
+  else toast('Не удалось создать каталог: '+(r.error||''));
+}
+function pickCatalogFolder(){
+  if(!hasFolderBridge()){toast('Доступно только в приложении');return;}
+  try{Android.folderPick();}catch(e){toast('Не удалось открыть выбор папки');}
+}
+function folderGo(name){folderRel=folderRel?folderRel+'/'+name:name;render();}
+function folderUp(){var p=folderRel.split('/');p.pop();folderRel=p.join('/');render();}
+function folderCreateForm(){
+  openModal('<h3>Новая папка в каталоге</h3><label>Название папки</label><input id="fcName"><button class="btn" onclick="doFolderCreate()">Создать папку</button><button class="btn grey" onclick="closeModal()">Отмена</button>');
+}
+function doFolderCreate(){
+  var name=val('fcName');if(!name){toast('Введи название папки');return;}
+  var r=folderCall('folderCreate',folderRel,name);
+  if(r.ok){closeModal();toast('Папка создана');render();}else toast('Не удалось: '+(r.error||''));
+}
+function exportToFolder(fileName,text){
+  var st=folderStatus();
+  if(!st.configured){toast('Сначала создай или выбери папку каталога');return;}
+  var r=folderCall('folderSaveText',folderRel,fileName,text);
+  if(r.ok)toast('Файл сохранён в каталог: '+fileName);else toast('Не удалось сохранить: '+(r.error||''));
+}
+function exportChoosePlace(fileName,text){
+  if(!hasFolderBridge()||!Android.saveTextFile){showText(fileName,text);return;}
+  try{Android.saveTextFile(fileName,text);}catch(e){toast('Не удалось открыть выбор места');}
+}
+function importFromFile(mode){
+  fileImportMode=mode||'catalog';
+  if(!hasFolderBridge()||!Android.openTextFile){toast('Доступно только в приложении');return;}
+  try{Android.openTextFile();}catch(e){toast('Не удалось открыть выбор файла');}
+}
+function importFolderFile(name){
+  var r=folderCall('folderReadText',folderRel,name);
+  if(!r.ok){toast('Не удалось прочитать файл: '+(r.error||''));return;}
+  fileImportMode='catalog';window.__fileOpened(r.text,name);
+}
+function delFolderEntryForm(name,isDir){
+  openModal('<h3>Удалить из папки каталога?</h3><div class="small">«'+esc(name)+'» будет удалён из папки на телефоне без возврата.'+(isDir?' Вместе со всем содержимым папки.':'')+'</div><button class="btn red" onclick="doDelFolderEntry(\''+esc(name).replace(/'/g,"\\'")+'\')">Да, удалить</button><button class="btn grey" onclick="closeModal()">Отмена</button>');
+}
+function doDelFolderEntry(name){
+  var r=folderCall('folderDelete',folderRel,name);
+  if(r.ok){closeModal();toast('Удалено');render();}else toast('Не удалось: '+(r.error||''));
+}
+function shareFolderFile(name){
+  try{Android.folderShare(folderRel,name);}catch(e){toast('Не удалось отправить файл');}
+}
 function renderCatalog(){
   var el=document.getElementById('viewCatalog');var h='';
-  h+='<div class="card"><div class="name">Мой журнал</div><div class="small">Сохрани копию в каталог — если программа или телефон потеряются, журнал можно вернуть из копии. Экспорт наружу — кнопкой «Поделиться» у записи каталога.</div>';
+  var st=folderStatus();
+  h+='<div class="card"><div class="name">Папка каталога на телефоне</div>';
+  if(st.configured)h+='<div class="small">Каталог: '+esc(st.rootName||'Журнал работ')+(folderRel?' / '+esc(folderRel):'')+'</div>';
+  else h+='<div class="small">Папка не выбрана. Создай каталог — папка «Журнал работ» появится в корне памяти телефона, как «Папка смет» в Смета PRO. Или выбери любую папку сам.</div>';
+  h+='<button class="btn green" onclick="createCatalog()">Создать каталог</button>';
+  h+='<button class="btn grey" onclick="pickCatalogFolder()">Выбрать папку каталога</button>';
+  if(st.configured){
+    h+='<button class="btn grey smallbtn" onclick="folderCreateForm()">+ Новая папка в каталоге</button>';
+    if(folderRel)h+='<button class="btn grey smallbtn" onclick="folderUp()">⬆ На уровень вверх</button>';
+    var lst=folderList(folderRel);
+    if(!lst.ok)h+='<div class="small">Не удалось прочитать папку: '+esc(lst.error||'')+'</div>';
+    else if(!lst.entries.length)h+='<div class="small">В папке пока пусто. Сохрани журнал файлом кнопкой ниже.</div>';
+    else lst.entries.forEach(function(en){
+      if(en.dir){
+        h+='<div class="listitem" onclick="folderGo(\''+esc(en.name).replace(/'/g,"\\'")+'\')"><div>📁 '+esc(en.name)+'<div class="small">папок: '+(en.dirs||0)+' · файлов: '+(en.files||0)+'</div></div><button class="iconbtn red" onclick="event.stopPropagation();delFolderEntryForm(\''+esc(en.name).replace(/'/g,"\\'")+'\',true)">🗑</button></div>';
+      }else{
+        h+='<div class="listitem"><div style="flex:1;min-width:0">📄 '+esc(en.name)+'<div class="small">'+fmtSize(en.size)+'</div><div class="filebtns"><button class="btn smallbtn" onclick="importFolderFile(\''+esc(en.name).replace(/'/g,"\\'")+'\')">В каталог</button><button class="btn grey smallbtn" onclick="shareFolderFile(\''+esc(en.name).replace(/'/g,"\\'")+'\')">Поделиться</button><button class="btn red smallbtn" onclick="delFolderEntryForm(\''+esc(en.name).replace(/'/g,"\\'")+'\',false)">Удалить</button></div></div></div>';
+      }
+    });
+  }
+  h+='</div>';
+  h+='<div class="card"><div class="name">Мой журнал</div><div class="small">Сохрани копию в каталог — если программа или телефон потеряются, журнал можно вернуть из копии. Файл журнала можно сохранить в папку каталога или в любое место на телефоне.</div>';
   h+='<button class="btn green" onclick="snapshotForm()">Сохранить мой журнал в каталог</button>';
-  h+='<button class="btn grey" onclick="importCatForm()">Импорт журнала в каталог</button></div>';
+  h+='<button class="btn" onclick="exportToFolder(journalFileName(\'Журнал работ\'),JSON.stringify({objects:data.objects}))">Сохранить файл в папку каталога</button>';
+  h+='<button class="btn grey" onclick="exportChoosePlace(journalFileName(\'Журнал работ\'),JSON.stringify({objects:data.objects}))">Экспорт файла — выбрать, куда сохранить</button>';
+  h+='<button class="btn grey" onclick="importCatForm()">Импорт журнала в каталог (текстом)</button>';
+  h+='<button class="btn grey" onclick="importFromFile(\'catalog\')">Импорт из файла</button></div>';
   if(!cat.entries.length)h+='<div class="empty">Каталог пока пустой.</div>';
   cat.entries.forEach(function(e){
-    var st=L.catalogStats(e.data);
+    var s2=L.catalogStats(e.data);
     h+='<div class="card"><div class="row"><span class="name">'+esc(e.name)+'</span><span class="pill">'+(e.source==='own'?'мой':'импорт')+'</span></div>';
-    h+='<div class="small">'+esc(e.created)+' · объектов: '+st.objects+' · работ: '+st.works+' · '+L.fmtHM(st.minutes)+(st.sum?' · '+L.fmtMoney(st.sum):'')+'</div>';
-    h+='<div class="grid" style="margin-top:8px"><button class="btn smallbtn" onclick="openForeign(\''+e.id+'\')">Просмотр</button><button class="btn grey smallbtn" onclick="shareEntry(\''+e.id+'\')">Поделиться</button><button class="btn grey smallbtn" onclick="restoreForm(\''+e.id+'\')">Сделать основным</button><button class="btn red smallbtn" onclick="delEntryForm(\''+e.id+'\')">Удалить</button></div></div>';
+    h+='<div class="small">'+esc(e.created)+' · объектов: '+s2.objects+' · работ: '+s2.works+' · '+L.fmtHM(s2.minutes)+(s2.sum?' · '+L.fmtMoney(s2.sum):'')+'</div>';
+    h+='<div class="grid" style="margin-top:8px"><button class="btn smallbtn" onclick="openForeign(\''+e.id+'\')">Просмотр</button><button class="btn grey smallbtn" onclick="shareEntry(\''+e.id+'\')">Поделиться</button><button class="btn grey smallbtn" onclick="exportToFolder(journalFileName(findEntry(\''+e.id+'\').name),JSON.stringify(findEntry(\''+e.id+'\').data))">Файл в папку каталога</button><button class="btn grey smallbtn" onclick="exportChoosePlace(journalFileName(findEntry(\''+e.id+'\').name),JSON.stringify(findEntry(\''+e.id+'\').data))">Экспорт файла</button><button class="btn grey smallbtn" onclick="restoreForm(\''+e.id+'\')">Сделать основным</button><button class="btn red smallbtn" onclick="delEntryForm(\''+e.id+'\')">Удалить</button></div></div>';
   });
   el.innerHTML=h;
 }
 function snapshotForm(){openModal('<h3>Сохранить в каталог</h3><label>Название копии</label><input id="snName" value="Мой журнал '+nowStamp()+'"><button class="btn green" onclick="doSnapshot()">Сохранить</button><button class="btn grey" onclick="closeModal()">Отмена</button>');}
 function doSnapshot(){snapshotOwn(val('snName')||null,'own');closeModal();toast('Сохранено в каталог');render();}
-function importCatForm(){openModal('<h3>Импорт в каталог</h3><label>Название журнала</label><input id="icName" placeholder="Например: Журнал брата"><label>Текст журнала (бэкап)</label><textarea id="icText" rows="8"></textarea><button class="btn" onclick="doImportCat()">Импортировать в каталог</button><button class="btn grey" onclick="closeModal()">Отмена</button>');}
+function importCatForm(){openModal('<h3>Импорт в каталог</h3><label>Название журнала</label><input id="icName"><label>Текст журнала (бэкап)</label><textarea id="icText" rows="8"></textarea><button class="btn" onclick="doImportCat()">Импортировать в каталог</button><button class="btn grey" onclick="closeModal()">Отмена</button>');}
 function doImportCat(){
   try{var d=JSON.parse(val('icText'));if(!d||!d.objects)throw 0;
     cat.entries.unshift({id:uid(),name:val('icName')||('Импорт '+nowStamp()),created:nowStamp(),source:'import',data:{objects:d.objects}});saveCat();closeModal();toast('Добавлено в каталог');render();}
@@ -426,11 +573,8 @@ function renderForeign(){
   h+='<div class="grid" style="margin-top:8px"><div class="card"><div class="small">Объектов</div><div class="big">'+st.objects+'</div></div><div class="card"><div class="small">Часов всего</div><div class="big">'+L.fmtHM(st.minutes)+'</div></div><div class="card"><div class="small">Заработано</div><div class="big">'+L.fmtMoney(st.sum)+'</div></div><div class="card"><div class="small">Средняя ставка</div><div class="big">'+L.fmtMoney(st.perHour)+'/час</div></div></div></div>';
   h+='<div class="seg"><button class="'+(nav.foreignTab==='objects'?'on':'')+'" onclick="nav.foreignTab=\'objects\';render()">Объекты</button><button class="'+(nav.foreignTab==='month'?'on':'')+'" onclick="nav.foreignTab=\'month\';render()">Месяц</button><button class="'+(nav.foreignTab==='charts'?'on':'')+'" onclick="nav.foreignTab=\'charts\';render()">Графики</button></div>';
   if(nav.foreignTab==='objects'){
-    if(!fd.objects.length)h+='<div class="empty">Объектов нет.</div>';
-    fd.objects.forEach(function(o){
-      var t=L.objectTotals(o);
-      h+='<div class="card"><div class="name">'+esc(L.displayAddress(o))+'</div><div class="small">'+esc(o.customer||'')+(o.intermediary?' · '+esc(o.intermediary):'')+'</div><div class="row small" style="margin-top:5px"><span>Работ: '+o.works.length+' · '+L.fmtHM(t.minutes)+'</span>'+(t.sum?'<b>'+L.fmtMoney(t.sum)+(t.perHour?' · '+L.fmtMoney(t.perHour)+'/час':'')+'</b>':'<span>без суммы</span>')+'</div></div>';
-    });
+    h+=filterHeaderHTML('for',foreignFilter);
+    h+='<div id="forList"></div>';
   }
   if(nav.foreignTab==='month'){
     var rows=L.periodSummary(fd,'month').slice().reverse();
@@ -454,6 +598,13 @@ function renderForeign(){
   }
   h+='<button class="btn grey" onclick="show(\'catalog\')">‹ Назад в каталог</button>';
   document.getElementById('viewForeign').innerHTML=h;
+  if(nav.foreignTab==='objects')refreshForeignList();
+}
+function refreshForeignList(){
+  var el=document.getElementById('forList');if(!el)return;
+  var e=findEntry(nav.foreignId);if(!e)return;
+  var r=groupedObjectsHTML(e.data.objects||[],foreignFilter,true);el.innerHTML=r.html;
+  var c=document.getElementById('forCount');if(c)c.textContent='Показано объектов: '+r.shown+' из '+(e.data.objects||[]).length;
 }
 
 /* ---------- НАСТРОЙКИ ---------- */
@@ -466,10 +617,13 @@ function renderSettings(){
   h+=opt('dark','Тёмная','Для вечера и тёмных помещений','#1c242e');
   h+=opt('soft','Мягкая','Тёплый бумажный фон, не давит на глаз','#f3efe6');
   h+='</div>';
-  h+='<div class="card"><div class="name">Бэкап журнала</div><div class="small">Сохрани текст бэкапа себе (в заметки или мессенджер), чтобы не потерять журнал при смене телефона.</div>';
-  h+='<button class="btn" onclick="doBackup()">Поделиться бэкапом</button>';
-  h+='<button class="btn grey" onclick="importForm()">Импорт из бэкапа</button></div>';
-  h+='<div class="card"><div class="name">О программе</div><div class="small">Журнал работ 1.1.2 · выборочное удаление объектов, работ и дней. Данные хранятся только в телефоне. Прибыль считается только на тебя; расходы не учитываются.</div>';
+  h+='<div class="card"><div class="name">Бэкап журнала</div><div class="small">Сохрани бэкап себе, чтобы не потерять журнал при смене телефона: файлом в папку каталога, файлом в любое место на телефоне или текстом.</div>';
+  h+='<button class="btn" onclick="exportToFolder(journalFileName(\'Журнал работ\'),JSON.stringify(data))">Сохранить файл в папку каталога</button>';
+  h+='<button class="btn grey" onclick="exportChoosePlace(journalFileName(\'Журнал работ\'),JSON.stringify(data))">Экспорт файла — выбрать, куда сохранить</button>';
+  h+='<button class="btn grey" onclick="doBackup()">Поделиться бэкапом (текстом)</button>';
+  h+='<button class="btn grey" onclick="importFromFile(\'main\')">Импорт из файла</button>';
+  h+='<button class="btn grey" onclick="importForm()">Импорт из бэкапа (текстом)</button></div>';
+  h+='<div class="card"><div class="name">О программе</div><div class="small">Журнал работ 1.3.0 · папка каталога на телефоне и экспорт/импорт файлами, объекты по датам с поиском и фильтрами. Данные хранятся только в телефоне. Прибыль считается только на тебя; расходы не учитываются.</div>';
   h+='<button class="btn red" onclick="resetForm()">Сбросить все данные</button></div>';
   document.getElementById('viewSettings').innerHTML=h;
 }
@@ -493,7 +647,7 @@ function updHasBridge(){try{return typeof Android!=='undefined'&&Android&&!!Andr
 function updEnabled(){try{var v=localStorage.getItem('workjournal_upd_enabled');return v===null?true:v==='1';}catch(e){return true;}}
 function updSetEnabled(v){try{localStorage.setItem('workjournal_upd_enabled',v?'1':'0');}catch(e){}}
 var updInstalled=null,updCandidate=null,updStatus='idle',updAutoDone=false,updAutoPending=false,updProgress=null,updStatusText='';
-function updLoadInstalled(){try{if(updHasBridge())updInstalled=JSON.parse(Android.updVersion());}catch(e){}try{var b=document.getElementById('upd-ver');if(b)b.textContent=(updInstalled&&updInstalled.name)?updInstalled.name:'1.2.0';}catch(e){}}
+function updLoadInstalled(){try{if(updHasBridge())updInstalled=JSON.parse(Android.updVersion());}catch(e){}try{var b=document.getElementById('upd-ver');if(b)b.textContent=(updInstalled&&updInstalled.name)?updInstalled.name:'1.3.0';}catch(e){}}
 function updEnsureOv(){var ov=document.getElementById('upd-ov');if(ov)return ov;ov=document.createElement('div');ov.id='upd-ov';ov.style.cssText='position:fixed;inset:0;z-index:200;background:rgba(15,23,42,.55);display:none;align-items:center;justify-content:center;padding:20px;';ov.innerHTML='<div id="upd-box" style="background:#fff;color:#0f172a;border-radius:16px;max-width:420px;width:100%;padding:20px;box-shadow:0 10px 30px rgba(0,0,0,.35);"></div>';ov.addEventListener('click',function(e){if(e.target===ov)updClose();});document.body.appendChild(ov);return ov;}
 function updClose(){var ov=document.getElementById('upd-ov');if(ov)ov.style.display='none';if(updStatus==='downloading')updStatus='idle';}
 function updEsc(s){return String(s==null?'':s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');}

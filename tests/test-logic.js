@@ -73,5 +73,48 @@ eq('cat works', cs.works, 3);
 eq('cat sum', cs.sum, 48950+6500);
 eq('cat closed', cs.closedWorks, 2);
 eq('cat empty', L.catalogStats({objects:[]}).sum, 0);
+
+// grouping by date + search/filters (1.3.0)
+const gdata = [
+  {id:'g1', address:'Яндекс Лавка, Рязань, Тимуровцев, д. 5', customer:'Сергей', works:[
+    {id:'gw1', title:'Сантехника чистовая', type:'Основной', sum:null, days:[
+      {id:'gd1', date:'2026-11-30', start:'09:12', end:'13:15'},
+      {id:'gd2', date:'2026-11-29', start:'09:00', end:'10:00'}]}]},
+  {id:'g2', city:'Рязань', street:'Березовая', house:'5', customer:'Иван', works:[
+    {id:'gw2', title:'Канализация', type:'Основной', sum:48950, days:[
+      {id:'gd3', date:'2026-11-30', start:'14:00', end:'18:00'}]}]},
+  {id:'g3', address:'Без дней', createdDate:'2026-11-28', works:[]},
+  {id:'g4', address:'Пустой', works:[]}
+];
+eq('objectDates g1', L.objectDates(gdata[0]).join(','), '2026-11-29,2026-11-30');
+eq('objectDates created fallback', L.objectDates(gdata[2]).join(','), '2026-11-28');
+eq('objectDates none', L.objectDates(gdata[3]).length, 0);
+eq('objectLastDate g1', L.objectLastDate(gdata[0]), '2026-11-30');
+eq('minutes on 2026-11-30 g1', L.objectMinutesOnDate(gdata[0], '2026-11-30'), 243);
+eq('minutes on other date g1', L.objectMinutesOnDate(gdata[0], '2026-01-01'), 0);
+const groups = L.groupObjectsByDate(gdata);
+eq('groups count', groups.length, 4); // 11-30, 11-29, 11-28, ''
+eq('group newest first', groups[0].date, '2026-11-30');
+eq('group 11-30 has 2 objects', groups[0].objects.length, 2);
+eq('group 11-29 has g1', groups[1].objects[0].id, 'g1');
+eq('group nodate last', groups[3].date, '');
+eq('group nodate has g4', groups[3].objects[0].id, 'g4');
+eq('search by customer', L.matchesQuery(gdata[0], 'сергей'), true);
+eq('search by work title', L.matchesQuery(gdata[1], 'канализация'), true);
+eq('search two words AND', L.matchesQuery(gdata[0], 'рязань сергей'), true);
+eq('search two words one missing', L.matchesQuery(gdata[0], 'рязань иван'), false);
+eq('search empty matches', L.matchesQuery(gdata[0], ''), true);
+eq('filter query', L.filterObjects(gdata, {query:'рязань'}).length, 2);
+eq('filter sum none', L.filterObjects(gdata, {sumMode:'none'}).length, 3);
+eq('filter sum with', L.filterObjects(gdata, {sumMode:'with'}).length, 1);
+eq('filter sum 10-50k', L.filterObjects(gdata, {sumMode:'b10000_50000'}).length, 1);
+eq('filter sum gt50k', L.filterObjects(gdata, {sumMode:'gt50000'}).length, 0);
+eq('filter time none', L.filterObjects(gdata, {timeMode:'none'}).length, 2);
+eq('filter time 1-8h', L.filterObjects(gdata, {timeMode:'b60_480'}).length, 2);
+eq('filter time gt8h', L.filterObjects(gdata, {timeMode:'gt480'}).length, 0);
+eq('sort sumDesc first', L.filterObjects(gdata, {sort:'sumDesc'})[0].id, 'g2');
+eq('sort minutesDesc first', L.filterObjects(gdata, {sort:'minutesDesc'})[0].id, 'g1');
+eq('sort date first is newest', L.filterObjects(gdata, {sort:'date'})[0].id, 'g1');
+eq('filter empty input', L.filterObjects([], {query:'x'}).length, 0);
 console.log(`TESTS ${pass}/${pass+fail} passed`);
 process.exit(fail ? 1 : 0);

@@ -20,6 +20,8 @@ public class ShareProvider extends ContentProvider {
     @Override public String getType(Uri uri) {
         String n = uri.getLastPathSegment();
         if (n != null && n.endsWith(".apk")) return "application/vnd.android.package-archive";
+        if (n != null && n.endsWith(".json")) return "application/json";
+        if (n != null && n.endsWith(".txt")) return "text/plain";
         return "application/octet-stream";
     }
     @Override public ParcelFileDescriptor openFile(Uri uri, String mode) throws FileNotFoundException {
