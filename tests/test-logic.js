@@ -65,5 +65,13 @@ eq('del object returns object', L.deleteObject(dd,'o1').id, 'o1');
 eq('del object leaves other object', dd.objects.length, 1);
 eq('del object missing null', L.deleteObject(dd,'nope'), null);
 eq('del object on empty null', L.deleteObject({objects:[]},'x'), null);
+
+// catalogStats (1.2.0)
+const cs = L.catalogStats(data);
+eq('cat objects', cs.objects, 2);
+eq('cat works', cs.works, 3);
+eq('cat sum', cs.sum, 48950+6500);
+eq('cat closed', cs.closedWorks, 2);
+eq('cat empty', L.catalogStats({objects:[]}).sum, 0);
 console.log(`TESTS ${pass}/${pass+fail} passed`);
 process.exit(fail ? 1 : 0);
