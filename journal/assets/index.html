@@ -8,12 +8,15 @@
 html[data-theme="dark"]{--bg:#12181f;--card:#1c242e;--card2:#232f3c;--text:#e8eef4;--muted:#9db0c2;--border:#334353;--accent:#4da3ff;--accent-t:#0b1520;--green:#2fbf71;--red:#f26d6d;--amber:#e0a44a;--top:#1c242e;--top-t:#e8eef4}
 html[data-theme="soft"]{--bg:#f3efe6;--card:#fdfaf2;--card2:#f1ead9;--text:#3d3830;--muted:#7a7264;--border:#ddd3c0;--accent:#2f6f6a;--accent-t:#ffffff;--green:#4c8a5a;--red:#b84a42;--amber:#b7791f;--top:#2f6f6a;--top-t:#ffffff}
 body{margin:0;font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;background:var(--bg);color:var(--text)}
-.top{position:sticky;top:0;background:var(--top);color:var(--top-t);padding:12px 14px;display:flex;align-items:center;gap:10px;z-index:5}
+.top{position:sticky;top:0;background:var(--top);color:var(--top-t);padding:12px 14px;display:flex;align-items:center;gap:7px;z-index:5}
 .top .back{background:rgba(127,127,127,.25);border:0;color:inherit;border-radius:10px;min-width:44px;height:44px;font-size:20px}
 .top .title{font-weight:700;font-size:17px;flex:1;line-height:1.2}
 .top .ver{font-size:11px;opacity:.85}
-.topbtn{background:rgba(127,127,127,.25);border:0;color:inherit;border-radius:10px;width:40px;height:40px;display:flex;align-items:center;justify-content:center;position:relative;flex:none;padding:0}
+.topbtn{background:rgba(127,127,127,.25);border:0;color:inherit;border-radius:10px;width:36px;height:36px;display:flex;align-items:center;justify-content:center;position:relative;flex:none;padding:0}
 .topbtn svg{width:20px;height:20px;display:block}
+.topbtn.dis{opacity:.35}
+.pill.restored{color:#f59e0b;border-color:#f59e0b;font-weight:700}
+.card.restored{border-color:#f59e0b}
 .topbtn.on::after{content:'';position:absolute;top:4px;right:4px;width:9px;height:9px;border-radius:50%;background:#f59e0b;border:1.5px solid rgba(0,0,0,.25)}
 .wrap{padding:12px;max-width:640px;margin:0 auto;padding-bottom:96px}
 .view{display:none}.view.active{display:block}
@@ -61,7 +64,7 @@ label{font-size:13px;color:var(--muted);display:block;margin-top:8px}
 .themeopt{display:flex;align-items:center;gap:10px;width:100%;text-align:left}
 .sw{width:34px;height:34px;border-radius:10px;border:1px solid var(--border);flex:none}
 </style></head><body>
-<div class="top"><button class="back" id="backBtn" onclick="goBack()">‹</button><div class="title" id="topTitle">Журнал работ</div><button class="topbtn" id="topSearch" onclick="topSearchForm()" title="Поиск" style="display:none"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><circle cx="10.5" cy="10.5" r="6.5"/><line x1="15.6" y1="15.6" x2="21" y2="21"/></svg></button><button class="topbtn" id="topFilter" onclick="topFilterForm()" title="Фильтры" style="display:none"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M4 4.5h16l-6.1 7.3V19l-3.8 2.1v-9.3L4 4.5z"/></svg></button><div class="ver" id="upd-ver">1.5.0</div></div>
+<div class="top"><button class="back" id="backBtn" onclick="goBack()">‹</button><div class="title" id="topTitle">Журнал работ</div><button class="topbtn" id="topSearch" onclick="topSearchForm()" title="Поиск" style="display:none"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><circle cx="10.5" cy="10.5" r="6.5"/><line x1="15.6" y1="15.6" x2="21" y2="21"/></svg></button><button class="topbtn" id="topFilter" onclick="topFilterForm()" title="Фильтры" style="display:none"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M4 4.5h16l-6.1 7.3V19l-3.8 2.1v-9.3L4 4.5z"/></svg></button><button class="topbtn dis" id="topUndo" onclick="doUndo()" title="Отменить действие"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6 4 11l5 5"/><path d="M4 11h10a5 5 0 0 1 0 10h-5"/></svg></button><button class="topbtn dis" id="topRedo" onclick="doRedo()" title="Повторить действие"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 6l5 5-5 5"/><path d="M20 11H10a5 5 0 0 0 0 10h5"/></svg></button><div class="ver" id="upd-ver">1.6.0</div></div>
 <div class="wrap">
 <div class="view" id="viewToday"></div>
 <div class="view" id="viewObjects"></div>
@@ -72,6 +75,7 @@ label{font-size:13px;color:var(--muted);display:block;margin-top:8px}
 <div class="view" id="viewSettings"></div>
 <div class="view" id="viewCatalog"></div>
 <div class="view" id="viewForeign"></div>
+<div class="view" id="viewHistory"></div>
 </div>
 <div class="nav" id="bottomNav">
 <button data-v="today" onclick="show('today')">Сегодня</button>
@@ -89,9 +93,91 @@ var TYPES=['Основной','Доделка','Переделка','Подра�
 var WD=['воскресенье','понедельник','вторник','среда','четверг','пятница','суббота'];
 var MN=['январь','февраль','март','апрель','май','июнь','июль','август','сентябрь','октябрь','ноябрь','декабрь'];
 var data=load();
+var lastSnap=JSON.stringify(data);
 var nav={view:'today',objectId:null,workId:null,period:'month',foreignId:null,foreignTab:'objects'};
 function load(){try{var d=JSON.parse(localStorage.getItem(KEY));if(d&&d.objects)return d;}catch(e){}return{objects:[],running:null,settings:{theme:'soft'}};}
-function save(){localStorage.setItem(KEY,JSON.stringify(data));scheduleAutoSync();}
+function save(){localStorage.setItem(KEY,JSON.stringify(data));pushHistory();scheduleAutoSync();}
+/* Отмена/повтор (1.6.0): снимки журнала в памяти, только в рамках
+   открытой программы; закрыл программу — стеки пустые, а сам журнал
+   уже сохранён в файл каталога автосохранением. */
+var undoStack=[],redoStack=[],histBusy=false;
+function snapData(){return JSON.stringify(data);}
+function pushHistory(){
+  if(histBusy)return;
+  var cur=snapData();
+  if(lastSnap!==null&&cur!==lastSnap){undoStack.push(lastSnap);if(undoStack.length>50)undoStack.shift();redoStack=[];}
+  lastSnap=cur;
+}
+function doUndo(){
+  if(!undoStack.length){toast('Нечего отменять');return;}
+  redoStack.push(snapData());
+  var s=undoStack.pop();
+  histBusy=true;data=JSON.parse(s);lastSnap=s;try{localStorage.setItem(KEY,s);}catch(e){}scheduleAutoSync();histBusy=false;
+  applyTheme();logAction('undo','Отмена действия');toast('Отменено');render();
+}
+function doRedo(){
+  if(!redoStack.length){toast('Нечего повторять');return;}
+  undoStack.push(snapData());
+  var s=redoStack.pop();
+  histBusy=true;data=JSON.parse(s);lastSnap=s;try{localStorage.setItem(KEY,s);}catch(e){}scheduleAutoSync();histBusy=false;
+  applyTheme();logAction('redo','Повтор действия');toast('Повторено');render();
+}
+function updateUndoButtons(){
+  var u=document.getElementById('topUndo'),r=document.getElementById('topRedo');
+  if(u)u.classList.toggle('dis',!undoStack.length);
+  if(r)r.classList.toggle('dis',!redoStack.length);
+}
+/* История действий (1.6.0): все действия с журналом — в localStorage
+   и файлом «История действий.wj» в папке каталога. Удалённое можно
+   вернуть из экрана «История действий»; восстановленное помечается
+   до закрытия программы (restoredIds — только в памяти). */
+var HKEY='workjournal_history_v1';
+var histLog=(function(){try{var h=JSON.parse(localStorage.getItem(HKEY));if(Array.isArray(h))return h;}catch(e){}return[];})();
+var restoredIds={};
+function logAction(type,text,payload){
+  histLog.unshift({id:uid(),ts:nowStamp(),type:type,text:text,payload:payload||null});
+  if(histLog.length>300)histLog=histLog.slice(0,300);
+  try{localStorage.setItem(HKEY,JSON.stringify(histLog));}catch(e){}
+  syncHistFile();
+}
+function syncHistFile(){
+  try{
+    if(!hasFolderBridge())return;
+    var st=folderStatus();if(!st.configured)return;
+    Android.folderSaveText('','История действий.wj',JSON.stringify(histLog));
+  }catch(e){}
+}
+function restoreFromHistory(hid){
+  var e=histLog.find(function(x){return x.id===hid;});if(!e||!e.payload)return;
+  var p=e.payload;
+  if(p.kind==='object'){
+    if(data.objects.some(function(o){return o.id===p.object.id;})){toast('Этот объект уже есть в журнале');return;}
+    data.objects.push(deepCopy(p.object));restoredIds[p.object.id]=1;
+    (p.object.works||[]).forEach(function(w){restoredIds[w.id]=1;(w.days||[]).forEach(function(d){restoredIds[d.id]=1;});});
+  }else if(p.kind==='work'){
+    var o=findObj(p.objectId);
+    if(!o){toast('Объект этой работы удалён — сначала восстанови объект');return;}
+    if(o.works.some(function(w){return w.id===p.work.id;})){toast('Эта работа уже есть в журнале');return;}
+    o.works.push(deepCopy(p.work));restoredIds[p.work.id]=1;(p.work.days||[]).forEach(function(d){restoredIds[d.id]=1;});
+  }else if(p.kind==='day'){
+    var o2=findObj(p.objectId);var w2=findWork(o2,p.workId);
+    if(!w2){toast('Работа этого дня удалена — сначала восстанови работу');return;}
+    if(w2.days.some(function(d){return d.id===p.day.id;})){toast('Этот день уже есть в журнале');return;}
+    w2.days.push(deepCopy(p.day));restoredIds[p.day.id]=1;
+  }else return;
+  save();logAction('restore','Восстановлено из истории: '+e.text);toast('Восстановлено');render();
+}
+function renderHistory(){
+  var el=document.getElementById('viewHistory');var h='';
+  h+='<div class="small">Все действия с журналом: создание, удаление, изменения, отмена и повтор. Удалённое можно вернуть кнопкой «Восстановить» — позиция будет помечена плашкой «восстановлено», пока программа открыта. Файл «История действий.wj» в папке каталога обновляется сам.</div>';
+  if(!histLog.length)h+='<div class="empty">История пока пустая.</div>';
+  histLog.forEach(function(e){
+    h+='<div class="card"><div class="small">'+esc(e.ts)+'</div><div>'+esc(e.text)+'</div>';
+    if(e.payload)h+='<button class="btn grey smallbtn" onclick="restoreFromHistory(\''+e.id+'\')">Восстановить</button>';
+    h+='</div>';
+  });
+  el.innerHTML=h;
+}
 /* Автосохранение файла в папке каталога (1.4.0): при каждом изменении
    журнала файл «Журнал работ.wj» в папке каталога перезаписывается
    сам (тихо, без окон), чтобы последние записи не потерялись, даже
@@ -127,6 +213,7 @@ function goBack(){
   if(nav.view==='work'){nav.view='object';render();return;}
   if(nav.view==='object'){nav.view='objects';render();return;}
   if(nav.view==='foreign'){nav.view='catalog';render();return;}
+  if(nav.view==='history'){nav.view='catalog';render();return;}
   if(nav.view==='catalog'){nav.view='settings';render();return;}
   if(nav.view!=='today'){nav.view='today';render();return;}
 }
@@ -142,11 +229,11 @@ function showText(title,text){openModal('<h3>'+esc(title)+'</h3><textarea rows="
 function val(id){var e=document.getElementById(id);return e?e.value.trim():'';}
 
 function render(){
-  var titles={today:'Журнал работ',objects:'Объекты',object:'Объект',work:'Работа',month:'Месяц и год',charts:'Графики',settings:'Настройки',catalog:'Каталог журналов',foreign:'Чужой журнал'};
+  var titles={today:'Журнал работ',objects:'Объекты',object:'Объект',work:'Работа',month:'Месяц и год',charts:'Графики',settings:'Настройки',catalog:'Каталог журналов',foreign:'Чужой журнал',history:'История действий'};
   document.getElementById('topTitle').textContent=titles[nav.view]||'Журнал работ';
   document.getElementById('backBtn').style.visibility=(nav.view==='today')?'hidden':'visible';
-  ['Today','Objects','Object','Work','Month','Charts','Settings','Catalog','Foreign'].forEach(function(n){document.getElementById('view'+n).classList.remove('active');});
-  var map={today:'viewToday',objects:'viewObjects',object:'viewObject',work:'viewWork',month:'viewMonth',charts:'viewCharts',settings:'viewSettings',catalog:'viewCatalog',foreign:'viewForeign'};
+  ['Today','Objects','Object','Work','Month','Charts','Settings','Catalog','Foreign','History'].forEach(function(n){document.getElementById('view'+n).classList.remove('active');});
+  var map={today:'viewToday',objects:'viewObjects',object:'viewObject',work:'viewWork',month:'viewMonth',charts:'viewCharts',settings:'viewSettings',catalog:'viewCatalog',foreign:'viewForeign',history:'viewHistory'};
   document.getElementById(map[nav.view]).classList.add('active');
   document.querySelectorAll('#bottomNav button').forEach(function(b){
     var v=b.getAttribute('data-v');b.classList.toggle('on',v===nav.view||(v==='objects'&&(nav.view==='object'||nav.view==='work')));
@@ -160,7 +247,9 @@ function render(){
   if(nav.view==='settings')renderSettings();
   if(nav.view==='catalog')renderCatalog();
   if(nav.view==='foreign')renderForeign();
+  if(nav.view==='history')renderHistory();
   updateTopIcons();
+  updateUndoButtons();
 }
 
 /* ---------- СЕГОДНЯ ---------- */
@@ -217,7 +306,10 @@ function startForm(){
 }
 function doStartExisting(){
   var p=val('fSel').split('|');
-  data.running={objectId:p[0],workId:p[1],date:todayStr(),start:nowStr()};data.lastStop=null;save();closeModal();toast('Работа началась: '+data.running.start);render();
+  data.running={objectId:p[0],workId:p[1],date:todayStr(),start:nowStr()};data.lastStop=null;save();
+  var so=findObj(p[0]),sw=findWork(so,p[1]);
+  logAction('start','Начата работа: '+(so?L.displayAddress(so):'')+' — '+(sw?L.workTitle(sw,so?so.works.indexOf(sw):0):'')+' · '+data.running.start);
+  closeModal();toast('Работа началась: '+data.running.start);render();
 }
 function doStartNew(){
   var title=val('fTitle');
@@ -229,7 +321,9 @@ function doStartNew(){
   else{if(val('fCust'))o.customer=val('fCust');if(val('fInter'))o.intermediary=val('fInter');}
   var w={id:uid(),title:title,type:val('fType'),desc:val('fDesc'),partner:val('fPartner'),sum:null,closed:false,closedDate:null,days:[]};
   o.works.push(w);
-  data.running={objectId:o.id,workId:w.id,date:todayStr(),start:nowStr()};data.lastStop=null;save();closeModal();toast('Работа началась: '+data.running.start);render();
+  data.running={objectId:o.id,workId:w.id,date:todayStr(),start:nowStr()};data.lastStop=null;save();
+  logAction('start','Начата новая работа: '+L.displayAddress(o)+' — '+L.workTitle(w,o.works.indexOf(w))+' · '+data.running.start);
+  closeModal();toast('Работа началась: '+data.running.start);render();
 }
 function finishForm(){
   if(!data.running)return;
@@ -242,7 +336,9 @@ function stopWork(){
   var day={id:uid(),date:data.running.date,start:data.running.start,end:nowStr()};
   if(w)w.days.push(day);
   data.lastStop={objectId:data.running.objectId,workId:data.running.workId,dayId:day.id,date:day.date,start:day.start,end:day.end};
-  data.running=null;save();closeModal();toast('День записан');render();
+  data.running=null;save();
+  logAction('finish','Закончена работа: '+(o?L.displayAddress(o):'')+' — '+(w?L.workTitle(w,o?o.works.indexOf(w):0):'')+' · '+fmtDate(day.date)+' · '+day.start+'–'+day.end);
+  closeModal();toast('День записан');render();
 }
 function continueForm(){
   var ls=data.lastStop;if(!ls)return;
@@ -297,7 +393,7 @@ function topFilterForm(){
 function resetFilter(kind){var st=filterState(kind);st.sum='all';st.time='all';st.sort='date';if(kind==='obj')refreshObjList();else refreshForeignList();updateTopIcons();topFilterForm();}
 function objectCardHTML(o,isForeign){
   var t=L.objectTotals(o);var allClosed=o.works.length&&o.works.every(function(w){return w.closed;});
-  var h='<div class="card'+(isForeign?'':' tap')+'"'+(isForeign?'':' onclick="openObject(\''+o.id+'\')"')+'><div class="row"><span class="name">'+esc(L.displayAddress(o))+'</span><span class="rowend"><span class="pill '+(allClosed?'closed':'open')+'">'+(allClosed?'закрыт':'открыт')+'</span>'+(isForeign?'':'<button class="iconbtn red" title="Удалить объект" onclick="event.stopPropagation();delObjectForm(\''+o.id+'\')">🗑</button>')+'</span></div>';
+  var h='<div class="card'+(isForeign?'':' tap')+(!isForeign&&restoredIds[o.id]?' restored':'')+'"'+(isForeign?'':' onclick="openObject(\''+o.id+'\')"')+'><div class="row"><span class="name">'+esc(L.displayAddress(o))+'</span><span class="rowend">'+(!isForeign&&restoredIds[o.id]?'<span class="pill restored">восстановлено</span>':'')+'<span class="pill '+(allClosed?'closed':'open')+'">'+(allClosed?'закрыт':'открыт')+'</span>'+(isForeign?'':'<button class="iconbtn red" title="Удалить объект" onclick="event.stopPropagation();delObjectForm(\''+o.id+'\')">🗑</button>')+'</span></div>';
   h+='<div class="small">'+esc(o.customer||'')+(o.intermediary?' · '+esc(o.intermediary):'')+'</div>';
   h+='<div class="row small" style="margin-top:5px"><span>Работ: '+o.works.length+' · '+L.fmtHM(t.minutes)+'</span>'+(t.sum?'<b>'+L.fmtMoney(t.sum)+(t.perHour?' · '+L.fmtMoney(t.perHour)+'/час':'')+'</b>':'<span>без суммы</span>')+'</div></div>';
   return h;
@@ -336,23 +432,46 @@ function objectForm(o){
     h+='<label>Тип работ</label><select id="oWType">'+TYPES.map(function(t){return'<option>'+t+'</option>';}).join('')+'</select>';
     h+='<label>Дата</label><input id="oWDate" type="date">';
     h+='<div class="grid"><div><label>Начало</label><input id="oWStart" type="time"></div><div><label>Конец</label><input id="oWEnd" type="time"></div></div>';
+  }else if(o.works&&o.works.length){
+    h+='<div class="small" style="margin-top:12px"><b>Даты и время работ.</b> Дата начала объекта — первый день, дата конца — последний день и дата закрытия работы. Правь прямо здесь.</div>';
+    o.works.forEach(function(w,wi){
+      h+='<div class="small" style="margin-top:10px"><b>'+esc(L.workTitle(w,wi))+'</b>'+(w.closed?' · закрыта':' · открыта')+'</div>';
+      w.days.slice().sort(function(a,b){return a.date<b.date?-1:1;}).forEach(function(d){
+        h+='<label>Дата</label><input id="od_'+d.id+'" type="date" value="'+esc(d.date||'')+'">';
+        h+='<div class="grid"><div><label>Начало</label><input id="os_'+d.id+'" type="time" value="'+esc(d.start||'')+'"></div><div><label>Конец</label><input id="oe_'+d.id+'" type="time" value="'+esc(d.end||'')+'"></div></div>';
+      });
+      if(w.closed)h+='<label>Дата закрытия работы</label><input id="oc_'+w.id+'" type="date" value="'+esc(w.closedDate||'')+'">';
+    });
   }
   h+='<button class="btn" onclick="saveObject(\''+(o.id||'')+'\')">Сохранить</button>'+(o.id?'<button class="btn red" onclick="delObjectForm(\''+o.id+'\')">Удалить объект</button>':'')+'<button class="btn grey" onclick="closeModal()">Отмена</button>';
   openModal(h);
 }
 function saveObject(id){
-  if(id){var o=findObj(id);o.org=val('oOrg');o.city=val('oCity');o.street=val('oStreet');o.house=val('oHouse');o.building=val('oBuilding');o.apartment=val('oApartment');o.customer=val('oCust');o.intermediary=val('oInter');}
+  if(id){
+    var o=findObj(id);o.org=val('oOrg');o.city=val('oCity');o.street=val('oStreet');o.house=val('oHouse');o.building=val('oBuilding');o.apartment=val('oApartment');o.customer=val('oCust');o.intermediary=val('oInter');
+    o.works.forEach(function(w){
+      w.days.forEach(function(d){
+        var dv=val('od_'+d.id);if(dv)d.date=dv;
+        var sv=val('os_'+d.id);if(sv)d.start=sv;
+        var ev=val('oe_'+d.id);if(ev)d.end=ev;
+      });
+      if(w.closed){var cv=val('oc_'+w.id);if(cv)w.closedDate=cv;}
+    });
+    save();logAction('edit','Изменён объект: '+L.displayAddress(o));
+  }
   else{
     var n={id:uid(),createdDate:todayStr(),address:'',org:val('oOrg'),city:val('oCity'),street:val('oStreet'),house:val('oHouse'),building:val('oBuilding'),apartment:val('oApartment'),customer:val('oCust'),intermediary:val('oInter'),works:[]};
     var wTitle=val('oWTitle'),wDate=val('oWDate'),wStart=val('oWStart'),wEnd=val('oWEnd');
+    var nw=null;
     if(wTitle||wDate){
-      var nw={id:uid(),title:wTitle,type:val('oWType'),desc:'',partner:'',sum:null,closed:false,closedDate:null,days:[]};
+      nw={id:uid(),title:wTitle,type:val('oWType'),desc:'',partner:'',sum:null,closed:false,closedDate:null,days:[]};
       if(wDate&&wStart&&wEnd)nw.days.push({id:uid(),date:wDate,start:wStart,end:wEnd});
       n.works.push(nw);
     }
     data.objects.push(n);nav.objectId=n.id;nav.view='object';
+    save();logAction('create','Создан объект: '+L.displayAddress(n)+(nw?' · с работой'+(nw.days.length?' и днём '+fmtDate(nw.days[0].date):''):''));
   }
-  save();closeModal();render();
+  closeModal();render();
 }
 function renderObject(){
   var o=findObj();if(!o){nav.view='objects';render();return;}
@@ -371,7 +490,7 @@ function renderObject(){
   if(!o.works.length)h+='<div class="empty">Работ пока нет. Каждая отдельная работа на объекте — как отдельная смета.</div>';
   o.works.forEach(function(w,wi){
     var r=L.workRates(w);
-    h+='<div class="card tap" onclick="openWork(\''+w.id+'\')"><div class="row"><span class="name">'+esc(L.workTitle(w,wi))+'</span><span class="rowend"><span class="pill '+(w.closed?'closed':'open')+'">'+(w.closed?'закрыта':'открыта')+'</span><button class="iconbtn red" title="Удалить работу" onclick="event.stopPropagation();delWorkForm(\''+w.id+'\')">🗑</button></span></div>';
+    h+='<div class="card tap'+(restoredIds[w.id]?' restored':'')+'" onclick="openWork(\''+w.id+'\')"><div class="row"><span class="name">'+esc(L.workTitle(w,wi))+'</span><span class="rowend">'+(restoredIds[w.id]?'<span class="pill restored">восстановлено</span>':'')+'<span class="pill '+(w.closed?'closed':'open')+'">'+(w.closed?'закрыта':'открыта')+'</span><button class="iconbtn red" title="Удалить работу" onclick="event.stopPropagation();delWorkForm(\''+w.id+'\')">🗑</button></span></div>';
     h+='<div class="small">'+esc(w.type||'')+(w.partner?' · с '+esc(w.partner):'')+' · '+r.days+' дн. · '+L.fmtHM(r.minutes)+'</div>';
     if(r.perHour)h+='<div class="row small" style="margin-top:5px"><span>'+L.fmtMoney(r.sum)+'</span><b>'+L.fmtMoney(r.perDay)+'/день · '+L.fmtMoney(r.perHour)+'/час</b></div>';
     h+='</div>';
@@ -391,14 +510,15 @@ function workForm(w){
 }
 function saveWork(id){
   var o=findObj();
-  if(id){var w=findWork(o,id);w.title=val('wTitle');w.type=val('wType');w.desc=val('wDesc');w.partner=val('wPartner');}
+  if(id){var w=findWork(o,id);w.title=val('wTitle');w.type=val('wType');w.desc=val('wDesc');w.partner=val('wPartner');save();logAction('edit','Изменена работа: '+L.displayAddress(o)+' — '+L.workTitle(w,o.works.indexOf(w)));}
   else{
     var n={id:uid(),title:val('wTitle'),type:val('wType'),desc:val('wDesc'),partner:val('wPartner'),sum:null,closed:false,closedDate:null,days:[]};
     var wd=val('wDate'),ws=val('wStart'),we=val('wEnd');
     if(wd&&ws&&we)n.days.push({id:uid(),date:wd,start:ws,end:we});
     o.works.push(n);nav.workId=n.id;nav.view='work';
+    save();logAction('create','Создана работа: '+L.displayAddress(o)+' — '+L.workTitle(n,o.works.indexOf(n))+(n.days.length?' · день '+fmtDate(n.days[0].date):''));
   }
-  save();closeModal();render();
+  closeModal();render();
 }
 
 /* ---------- РАБОТА ---------- */
@@ -422,7 +542,7 @@ function renderWork(){
   h+='<div class="card"><div class="name">Дни работы</div>';
   if(!w.days.length)h+='<div class="small">Дней пока нет. Добавь вручную или через «Начал работу» на главном экране.</div>';
   w.days.slice().sort(function(a,b){return a.date<b.date?-1:1;}).forEach(function(d){
-    h+='<div class="listitem"><div><div>'+esc(fmtDate(d.date))+'</div><div class="small">'+esc(d.start)+' – '+esc(d.end||'…')+' · '+L.fmtHM(L.dayMinutes(d))+'</div></div><button class="iconbtn" onclick="dayForm(\''+d.id+'\')">✎</button></div>';
+    h+='<div class="listitem"><div><div>'+esc(fmtDate(d.date))+(restoredIds[d.id]?' <span class="pill restored">восстановлено</span>':'')+'</div><div class="small">'+esc(d.start)+' – '+esc(d.end||'…')+' · '+L.fmtHM(L.dayMinutes(d))+'</div></div><button class="iconbtn" onclick="dayForm(\''+d.id+'\')">✎</button></div>';
   });
   h+='<button class="btn grey smallbtn" onclick="dayForm()">+ Добавить день вручную</button></div>';
   document.getElementById('viewWork').innerHTML=h;
@@ -432,38 +552,38 @@ function dayForm(id){
   openModal('<h3>'+(id?'День':'Новый день')+'</h3><label>Дата</label><input id="dDate" type="date" value="'+d.date+'"><label>Начало</label><input id="dStart" type="time" value="'+(d.start||'')+'"><label>Конец</label><input id="dEnd" type="time" value="'+(d.end||'')+'"><button class="btn" onclick="saveDay(\''+(id||'')+'\')">Сохранить</button>'+(id?'<button class="btn red" onclick="delDayForm(\''+id+'\')">Удалить день</button>':'')+'<button class="btn grey" onclick="closeModal()">Отмена</button>');
 }
 function saveDay(id){
-  var w=findWork(findObj());
-  if(id){var d=w.days.find(function(x){return x.id===id;});d.date=val('dDate');d.start=val('dStart');d.end=val('dEnd');}
-  else w.days.push({id:uid(),date:val('dDate'),start:val('dStart'),end:val('dEnd')});
-  save();closeModal();render();
+  var o=findObj();var w=findWork(o);
+  if(id){var d=w.days.find(function(x){return x.id===id;});d.date=val('dDate');d.start=val('dStart');d.end=val('dEnd');save();logAction('edit','Изменён день: '+L.displayAddress(o)+' — '+L.workTitle(w,o.works.indexOf(w))+' · '+fmtDate(d.date)+' · '+d.start+'–'+(d.end||'…'));}
+  else{var nd={id:uid(),date:val('dDate'),start:val('dStart'),end:val('dEnd')};w.days.push(nd);save();logAction('create','Добавлен день: '+L.displayAddress(o)+' — '+L.workTitle(w,o.works.indexOf(w))+' · '+fmtDate(nd.date)+' · '+nd.start+'–'+(nd.end||'…'));}
+  closeModal();render();
 }
 function delDayForm(id){
   var o=findObj(),w=findWork(o);if(!o||!w)return;var d=w.days.find(function(x){return x.id===id;});if(!d)return;
-  openModal('<h3>Удалить день?</h3><div class="small">'+esc(L.displayAddress(o))+' · '+esc(L.workTitle(w,o.works.indexOf(w)))+'<br>'+esc(fmtDate(d.date))+' · '+esc(d.start)+' – '+esc(d.end||'…')+' · '+L.fmtHM(L.dayMinutes(d))+'<br><br>День будет удалён без возврата. Остальные дни и работы не тронуты.</div><button class="btn red" onclick="doDelDay(\''+id+'\')">Да, удалить день</button><button class="btn grey" onclick="closeModal()">Отмена</button>');
+  openModal('<h3>Удалить день?</h3><div class="small">'+esc(L.displayAddress(o))+' · '+esc(L.workTitle(w,o.works.indexOf(w)))+'<br>'+esc(fmtDate(d.date))+' · '+esc(d.start)+' – '+esc(d.end||'…')+' · '+L.fmtHM(L.dayMinutes(d))+'<br><br>День можно будет вернуть отменой (стрелка в шапке) или из «Истории действий» в Каталоге. Остальные дни и работы не тронуты.</div><button class="btn red" onclick="doDelDay(\''+id+'\')">Да, удалить день</button><button class="btn grey" onclick="closeModal()">Отмена</button>');
 }
-function doDelDay(id){var o=findObj(),w=findWork(o);if(!o||!w)return;if(L.deleteDay(data,o.id,w.id,id)){save();toast('День удалён');}closeModal();render();}
+function doDelDay(id){var o=findObj(),w=findWork(o);if(!o||!w)return;var removed=L.deleteDay(data,o.id,w.id,id);if(removed){save();logAction('delDay','Удалён день: '+L.displayAddress(o)+' — '+L.workTitle(w,o.works.indexOf(w))+' · '+fmtDate(removed.date)+' · '+removed.start+'–'+(removed.end||'…'),{kind:'day',objectId:o.id,workId:w.id,day:deepCopy(removed)});toast('День удалён');}closeModal();render();}
 /* ---------- ВЫБОРОЧНОЕ УДАЛЕНИЕ (1.1.2) ---------- */
 function delObjectForm(id){
   var o=findObj(id);if(!o)return;var t=L.objectTotals(o);
   var warn=(data.running&&data.running.objectId===id)?'<br><b>Сейчас идёт работа на этом объекте — она будет сброшена, день не запишется.</b>':'';
-  openModal('<h3>Удалить объект?</h3><div class="small"><b>'+esc(L.displayAddress(o))+'</b>'+(o.customer?'<br>Заказчик: '+esc(o.customer):'')+(o.intermediary?'<br>Посредник: '+esc(o.intermediary):'')+'<br><br>Вместе с объектом удалятся: работ — '+o.works.length+', дней — '+t.days+(t.sum?', сумма — '+L.fmtMoney(t.sum):'')+'.'+warn+'<br><br>Удаление без возврата. Остальные объекты не тронуты. Если данные нужны — сначала сделай бэкап в Настройках.</div><button class="btn red" onclick="doDelObject(\''+id+'\')">Да, удалить объект</button><button class="btn grey" onclick="closeModal()">Отмена</button>');
+  openModal('<h3>Удалить объект?</h3><div class="small"><b>'+esc(L.displayAddress(o))+'</b>'+(o.customer?'<br>Заказчик: '+esc(o.customer):'')+(o.intermediary?'<br>Посредник: '+esc(o.intermediary):'')+'<br><br>Вместе с объектом удалятся: работ — '+o.works.length+', дней — '+t.days+(t.sum?', сумма — '+L.fmtMoney(t.sum):'')+'.'+warn+'<br><br>Вернуть можно отменой (стрелка в шапке) или из «Истории действий» в Каталоге. Остальные объекты не тронуты.</div><button class="btn red" onclick="doDelObject(\''+id+'\')">Да, удалить объект</button><button class="btn grey" onclick="closeModal()">Отмена</button>');
 }
-function doDelObject(id){if(L.deleteObject(data,id)){save();toast('Объект удалён');}closeModal();nav.objectId=null;nav.workId=null;nav.view='objects';render();}
+function doDelObject(id){var removed=L.deleteObject(data,id);if(removed){save();logAction('delObject','Удалён объект: '+L.displayAddress(removed),{kind:'object',object:deepCopy(removed)});toast('Объект удалён');}closeModal();nav.objectId=null;nav.workId=null;nav.view='objects';render();}
 function delWorkForm(id){
   var o=findObj();if(!o)return;var w=findWork(o,id);if(!w)return;var r=L.workRates(w);
   var warn=(data.running&&data.running.objectId===o.id&&data.running.workId===id)?'<br><b>Эта работа сейчас идёт — она будет сброшена, день не запишется.</b>':'';
-  openModal('<h3>Удалить работу?</h3><div class="small">'+esc(L.displayAddress(o))+'<br><b>'+esc(L.workTitle(w,o.works.indexOf(w)))+'</b>'+(w.type?' · '+esc(w.type):'')+'<br><br>Вместе с работой удалятся её дни: '+r.days+' дн. · '+L.fmtHM(r.minutes)+(r.sum?', сумма — '+L.fmtMoney(r.sum):'')+'.'+warn+'<br><br>Удаление без возврата. Объект и остальные работы не тронуты.</div><button class="btn red" onclick="doDelWork(\''+id+'\')">Да, удалить работу</button><button class="btn grey" onclick="closeModal()">Отмена</button>');
+  openModal('<h3>Удалить работу?</h3><div class="small">'+esc(L.displayAddress(o))+'<br><b>'+esc(L.workTitle(w,o.works.indexOf(w)))+'</b>'+(w.type?' · '+esc(w.type):'')+'<br><br>Вместе с работой удалятся её дни: '+r.days+' дн. · '+L.fmtHM(r.minutes)+(r.sum?', сумма — '+L.fmtMoney(r.sum):'')+'.'+warn+'<br><br>Вернуть можно отменой (стрелка в шапке) или из «Истории действий» в Каталоге. Объект и остальные работы не тронуты.</div><button class="btn red" onclick="doDelWork(\''+id+'\')">Да, удалить работу</button><button class="btn grey" onclick="closeModal()">Отмена</button>');
 }
-function doDelWork(id){var o=findObj();if(!o)return;if(L.deleteWork(data,o.id,id)){save();toast('Работа удалена');}closeModal();nav.workId=null;nav.view='object';render();}
+function doDelWork(id){var o=findObj();if(!o)return;var removed=L.deleteWork(data,o.id,id);if(removed){save();logAction('delWork','Удалена работа: '+L.displayAddress(o)+' — '+(removed.title||'Работа'),{kind:'work',objectId:o.id,work:deepCopy(removed)});toast('Работа удалена');}closeModal();nav.workId=null;nav.view='object';render();}
 function closeWorkForm(){
   openModal('<h3>Закрыть работу</h3><label>Сумма за работу, ₽ (только твой доход)</label><input id="cSum" type="number" inputmode="numeric"><label>Дата закрытия</label><input id="cDate" type="date" value="'+todayStr()+'"><button class="btn green" onclick="doCloseWork()">Закрыть работу</button><button class="btn grey" onclick="closeModal()">Отмена</button>');
 }
 function doCloseWork(){
-  var w=findWork(findObj());var s=parseFloat(val('cSum'));
+  var o=findObj();var w=findWork(o);var s=parseFloat(val('cSum'));
   if(isNaN(s)||s<=0){toast('Введи сумму');return;}
-  w.sum=s;w.closed=true;w.closedDate=val('cDate')||todayStr();save();closeModal();toast('Работа закрыта');render();
+  w.sum=s;w.closed=true;w.closedDate=val('cDate')||todayStr();save();logAction('close','Закрыта работа: '+L.displayAddress(o)+' — '+L.workTitle(w,o.works.indexOf(w))+' · '+L.fmtMoney(s)+' · '+fmtDate(w.closedDate));closeModal();toast('Работа закрыта');render();
 }
-function reopenWork(){var w=findWork(findObj());w.closed=false;w.sum=null;w.closedDate=null;save();render();}
+function reopenWork(){var o=findObj();var w=findWork(o);w.closed=false;w.sum=null;w.closedDate=null;save();logAction('edit','Снова открыта работа: '+L.displayAddress(o)+' — '+L.workTitle(w,o.works.indexOf(w)));render();}
 
 /* ---------- МЕСЯЦ ---------- */
 function renderMonth(){
@@ -636,7 +756,8 @@ function renderCatalog(){
   h+='<button class="btn" onclick="exportToFolder(journalFileName(\'Журнал работ\'),JSON.stringify({objects:data.objects}))">Сохранить файл в папку каталога</button>';
   h+='<button class="btn grey" onclick="exportChoosePlace(journalFileName(\'Журнал работ\'),JSON.stringify({objects:data.objects}))">Экспорт файла — выбрать, куда сохранить</button>';
   h+='<button class="btn grey" onclick="importCatForm()">Импорт журнала в каталог (текстом)</button>';
-  h+='<button class="btn grey" onclick="importFromFile(\'catalog\')">Импорт из файла</button></div>';
+  h+='<button class="btn grey" onclick="importFromFile(\'catalog\')">Импорт из файла</button>';
+  h+='<button class="btn grey" onclick="show(\'history\')">История действий</button></div>';
   if(!cat.entries.length)h+='<div class="empty">Каталог пока пустой.</div>';
   cat.entries.forEach(function(e){
     var s2=L.catalogStats(e.data);
@@ -728,7 +849,7 @@ function renderSettings(){
   h+='<button class="btn grey" onclick="doBackup()">Поделиться бэкапом (текстом)</button>';
   h+='<button class="btn grey" onclick="importFromFile(\'main\')">Импорт из файла</button>';
   h+='<button class="btn grey" onclick="importForm()">Импорт из бэкапа (текстом)</button></div>';
-  h+='<div class="card"><div class="name">О программе</div><div class="small">Журнал работ 1.5.0 · завершение работы — только в открытом объекте с показом адреса; объект и работа создаются сразу с датой и временем. Данные хранятся только в телефоне. Прибыль считается только на тебя; расходы не учитываются.</div>';
+  h+='<div class="card"><div class="name">О программе</div><div class="small">Журнал работ 1.6.0 · отмена и повтор стрелочками в шапке, история действий с восстановлением, даты и время работ в форме объекта. Данные хранятся только в телефоне. Прибыль считается только на тебя; расходы не учитываются.</div>';
   h+='<button class="btn red" onclick="resetForm()">Сбросить все данные</button></div>';
   document.getElementById('viewSettings').innerHTML=h;
 }
@@ -753,7 +874,7 @@ function updHasBridge(){try{return typeof Android!=='undefined'&&Android&&!!Andr
 function updEnabled(){try{var v=localStorage.getItem('workjournal_upd_enabled');return v===null?true:v==='1';}catch(e){return true;}}
 function updSetEnabled(v){try{localStorage.setItem('workjournal_upd_enabled',v?'1':'0');}catch(e){}}
 var updInstalled=null,updCandidate=null,updStatus='idle',updAutoDone=false,updAutoPending=false,updProgress=null,updStatusText='';
-function updLoadInstalled(){try{if(updHasBridge())updInstalled=JSON.parse(Android.updVersion());}catch(e){}try{var b=document.getElementById('upd-ver');if(b)b.textContent=(updInstalled&&updInstalled.name)?updInstalled.name:'1.5.0';}catch(e){}}
+function updLoadInstalled(){try{if(updHasBridge())updInstalled=JSON.parse(Android.updVersion());}catch(e){}try{var b=document.getElementById('upd-ver');if(b)b.textContent=(updInstalled&&updInstalled.name)?updInstalled.name:'1.6.0';}catch(e){}}
 function updEnsureOv(){var ov=document.getElementById('upd-ov');if(ov)return ov;ov=document.createElement('div');ov.id='upd-ov';ov.style.cssText='position:fixed;inset:0;z-index:200;background:rgba(15,23,42,.55);display:none;align-items:center;justify-content:center;padding:20px;';ov.innerHTML='<div id="upd-box" style="background:#fff;color:#0f172a;border-radius:16px;max-width:420px;width:100%;padding:20px;box-shadow:0 10px 30px rgba(0,0,0,.35);"></div>';ov.addEventListener('click',function(e){if(e.target===ov)updClose();});document.body.appendChild(ov);return ov;}
 function updClose(){var ov=document.getElementById('upd-ov');if(ov)ov.style.display='none';if(updStatus==='downloading')updStatus='idle';}
 function updEsc(s){return String(s==null?'':s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');}
