@@ -1,5 +1,5 @@
 #!/bin/bash
-# Полная сборка «Журнал работ» 1.6.0 из исходников (без Gradle, как «Дневник оценок»).
+# Полная сборка «Журнал работ» 1.7.0 из исходников (без Gradle, как «Дневник оценок»).
 # Пароль keystore НЕ хранится здесь: он лежит в файле .ks-pass рядом
 # (chmod 600) и читается только в рантайме; в логах — только pass:***.
 set -e
@@ -13,7 +13,7 @@ ZIPALIGN="$SDK/build-tools/34.0.0/zipalign"
 APKSIGNER="$SDK/build-tools/34.0.0/apksigner"
 DIR="$HOME/workspace/workjournal-build-1.0.0/journal"
 BUILD="$HOME/workspace/workjournal-build-1.0.0/work"
-OUT="$HOME/workspace/your_files/WorkJournal-v1.6.0.apk"
+OUT="$HOME/workspace/your_files/WorkJournal-v1.7.0.apk"
 KS="$HOME/workspace/workjournal-build-1.0.0/journal.keystore"
 KS_PASS=$(cat "$HOME/workspace/workjournal-build-1.0.0/.ks-pass")
 rm -rf "$BUILD"
