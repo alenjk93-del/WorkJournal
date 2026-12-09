@@ -16,6 +16,7 @@ body{margin:0;font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;bac
 .topbtn svg{width:20px;height:20px;display:block}
 .topbtn.dis{opacity:.35}
 .pill.restored{color:#f59e0b;border-color:#f59e0b;font-weight:700}
+.wknd{color:var(--red)}
 .card.restored{border-color:#f59e0b}
 .topbtn.on::after{content:'';position:absolute;top:4px;right:4px;width:9px;height:9px;border-radius:50%;background:#f59e0b;border:1.5px solid rgba(0,0,0,.25)}
 .wrap{padding:12px;max-width:640px;margin:0 auto;padding-bottom:96px}
@@ -64,7 +65,7 @@ label{font-size:13px;color:var(--muted);display:block;margin-top:8px}
 .themeopt{display:flex;align-items:center;gap:10px;width:100%;text-align:left}
 .sw{width:34px;height:34px;border-radius:10px;border:1px solid var(--border);flex:none}
 </style></head><body>
-<div class="top"><button class="back" id="backBtn" onclick="goBack()">‹</button><div class="title" id="topTitle">Журнал работ</div><button class="topbtn" id="topSearch" onclick="topSearchForm()" title="Поиск" style="display:none"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><circle cx="10.5" cy="10.5" r="6.5"/><line x1="15.6" y1="15.6" x2="21" y2="21"/></svg></button><button class="topbtn" id="topFilter" onclick="topFilterForm()" title="Фильтры" style="display:none"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M4 4.5h16l-6.1 7.3V19l-3.8 2.1v-9.3L4 4.5z"/></svg></button><button class="topbtn dis" id="topUndo" onclick="doUndo()" title="Отменить действие"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6 4 11l5 5"/><path d="M4 11h10a5 5 0 0 1 0 10h-5"/></svg></button><button class="topbtn dis" id="topRedo" onclick="doRedo()" title="Повторить действие"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 6l5 5-5 5"/><path d="M20 11H10a5 5 0 0 0 0 10h5"/></svg></button><div class="ver" id="upd-ver">1.7.0</div></div>
+<div class="top"><button class="back" id="backBtn" onclick="goBack()">‹</button><div class="title" id="topTitle">Журнал работ</div><button class="topbtn" id="topSearch" onclick="topSearchForm()" title="Поиск" style="display:none"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><circle cx="10.5" cy="10.5" r="6.5"/><line x1="15.6" y1="15.6" x2="21" y2="21"/></svg></button><button class="topbtn" id="topFilter" onclick="topFilterForm()" title="Фильтры" style="display:none"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M4 4.5h16l-6.1 7.3V19l-3.8 2.1v-9.3L4 4.5z"/></svg></button><button class="topbtn dis" id="topUndo" onclick="doUndo()" title="Отменить действие"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6 4 11l5 5"/><path d="M4 11h10a5 5 0 0 1 0 10h-5"/></svg></button><button class="topbtn dis" id="topRedo" onclick="doRedo()" title="Повторить действие"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 6l5 5-5 5"/><path d="M20 11H10a5 5 0 0 0 0 10h5"/></svg></button><div class="ver" id="upd-ver">1.8.0</div></div>
 <div class="wrap">
 <div class="view" id="viewToday"></div>
 <div class="view" id="viewObjects"></div>
@@ -203,6 +204,9 @@ function pad(n){return(n<10?'0':'')+n;}
 function todayStr(){var d=new Date();return d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate());}
 function nowStr(){var d=new Date();return pad(d.getHours())+':'+pad(d.getMinutes());}
 function fmtDate(s){if(!s)return'';var p=s.split('-');var d=new Date(+p[0],+p[1]-1,+p[2]);return p[2]+'.'+p[1]+'.'+p[0]+', '+WD[d.getDay()];}
+/* Заголовок даты в списке объектов: суббота и воскресенье — день
+   недели красным, как в календаре; сама дата обычным цветом. */
+function fmtDateHead(s){var p=s.split('-');var d=new Date(+p[0],+p[1]-1,+p[2]);var wd=WD[d.getDay()];if(d.getDay()===0||d.getDay()===6)wd='<span class="wknd">'+wd+'</span>';return p[2]+'.'+p[1]+'.'+p[0]+', '+wd;}
 function findObj(id){return data.objects.find(function(o){return o.id===(id||nav.objectId);});}
 function findWork(o,id){return o?o.works.find(function(w){return w.id===(id||nav.workId);}):null;}
 function applyTheme(){document.documentElement.setAttribute('data-theme',data.settings.theme||'soft');}
@@ -415,9 +419,16 @@ function groupedObjectsHTML(objects,st,isForeign){
   var h='';
   if(!objects.length)h+='<div class="empty">Объектов пока нет.</div>';
   else if(!filtered.length)h+='<div class="empty">По поиску и фильтрам ничего не нашлось.</div>';
-  L.groupObjectsByDate(filtered).forEach(function(g){
+  /* Без поиска и фильтров показываем каждый день подряд: пустые дни
+     и выходные — с прочерком. С поиском/фильтрами — только найденное. */
+  var plain=!st.q&&st.sum==='all'&&st.time==='all'&&st.sort==='date';
+  var groups=plain?L.calendarGroups(filtered,isForeign?null:todayStr()):L.groupObjectsByDate(filtered);
+  groups.forEach(function(g){
     var mins=0;g.objects.forEach(function(o){mins+=L.objectMinutesOnDate(o,g.date);});
-    h+='<div class="datehead">'+(g.date?esc(fmtDate(g.date)):'Без даты')+'<div class="small">объектов: '+g.objects.length+(g.date&&mins?' · время в эту дату: '+L.fmtHM(mins):'')+'</div></div>';
+    h+='<div class="datehead">'+(g.date?fmtDateHead(g.date):'Без даты');
+    if(g.date&&!g.objects.length)h+='<div class="small">—</div>';
+    else h+='<div class="small">объектов: '+g.objects.length+(g.date&&mins?' · время в эту дату: '+L.fmtHM(mins):'')+'</div>';
+    h+='</div>';
     g.objects.forEach(function(o){h+=objectCardHTML(o,isForeign,g.date);});
   });
   return{html:h,shown:filtered.length};
@@ -610,6 +621,9 @@ function renderMonth(){
     h+='<div class="card"><div class="small">Часов всего</div><div class="big">'+L.fmtHM(p.minutes)+'</div></div>';
     h+='<div class="card"><div class="small">День</div><div class="big">'+L.fmtMoney(p.perDay)+'</div></div>';
     h+='<div class="card"><div class="small">Час</div><div class="big">'+L.fmtMoney(p.perHour)+'</div></div>';
+    var wd=L.periodWorkedDays(data,nav.period,p.key,todayStr());
+    h+='<div class="card"><div class="small">Отработано дней</div><div class="big">'+wd.worked+'</div></div>';
+    if(wd.off>0)h+='<div class="card"><div class="small">Выходных</div><div class="big">'+wd.off+'</div></div>';
     h+='</div><div class="small" style="margin-top:7px">Работ: '+p.works+' (закрыто '+p.closedWorks+') · дней: '+p.days+'</div></div>';
   });
   h+='<div class="small">Месяц считается по дате закрытия работы. Суммы — только твой доход, без расходов.</div>';
@@ -861,7 +875,7 @@ function renderSettings(){
   h+='<button class="btn grey" onclick="doBackup()">Поделиться бэкапом (текстом)</button>';
   h+='<button class="btn grey" onclick="importFromFile(\'main\')">Импорт из файла</button>';
   h+='<button class="btn grey" onclick="importForm()">Импорт из бэкапа (текстом)</button></div>';
-  h+='<div class="card"><div class="name">О программе</div><div class="small">Журнал работ 1.7.0 · в карточках по датам время только за этот день, подписи «День» и «Час», шаблон объекта при старте работы. Данные хранятся только в телефоне. Прибыль считается только на тебя; расходы не учитываются.</div>';
+  h+='<div class="card"><div class="name">О программе</div><div class="small">Журнал работ 1.8.0 · в объектах каждый день подряд с прочерком на пустых и красными выходными; в сводке — отработано дней и выходных. Данные хранятся только в телефоне. Прибыль считается только на тебя; расходы не учитываются.</div>';
   h+='<button class="btn red" onclick="resetForm()">Сбросить все данные</button></div>';
   document.getElementById('viewSettings').innerHTML=h;
 }
@@ -886,7 +900,7 @@ function updHasBridge(){try{return typeof Android!=='undefined'&&Android&&!!Andr
 function updEnabled(){try{var v=localStorage.getItem('workjournal_upd_enabled');return v===null?true:v==='1';}catch(e){return true;}}
 function updSetEnabled(v){try{localStorage.setItem('workjournal_upd_enabled',v?'1':'0');}catch(e){}}
 var updInstalled=null,updCandidate=null,updStatus='idle',updAutoDone=false,updAutoPending=false,updProgress=null,updStatusText='';
-function updLoadInstalled(){try{if(updHasBridge())updInstalled=JSON.parse(Android.updVersion());}catch(e){}try{var b=document.getElementById('upd-ver');if(b)b.textContent=(updInstalled&&updInstalled.name)?updInstalled.name:'1.7.0';}catch(e){}}
+function updLoadInstalled(){try{if(updHasBridge())updInstalled=JSON.parse(Android.updVersion());}catch(e){}try{var b=document.getElementById('upd-ver');if(b)b.textContent=(updInstalled&&updInstalled.name)?updInstalled.name:'1.8.0';}catch(e){}}
 function updEnsureOv(){var ov=document.getElementById('upd-ov');if(ov)return ov;ov=document.createElement('div');ov.id='upd-ov';ov.style.cssText='position:fixed;inset:0;z-index:200;background:rgba(15,23,42,.55);display:none;align-items:center;justify-content:center;padding:20px;';ov.innerHTML='<div id="upd-box" style="background:#fff;color:#0f172a;border-radius:16px;max-width:420px;width:100%;padding:20px;box-shadow:0 10px 30px rgba(0,0,0,.35);"></div>';ov.addEventListener('click',function(e){if(e.target===ov)updClose();});document.body.appendChild(ov);return ov;}
 function updClose(){var ov=document.getElementById('upd-ov');if(ov)ov.style.display='none';if(updStatus==='downloading')updStatus='idle';}
 function updEsc(s){return String(s==null?'':s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');}

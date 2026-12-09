@@ -246,6 +246,66 @@
     order.sort(function (a, b) { if (a === b) return 0; if (a === '') return 1; if (b === '') return -1; return a < b ? 1 : -1; });
     return order.map(function (d) { return map[d]; });
   }
+  // Сдвиг даты 'YYYY-MM-DD' на n дней (UTC, без сюрпризов часовых поясов).
+  function addDays(dateStr, n) {
+    var p = String(dateStr).split('-');
+    var d = new Date(Date.UTC(+p[0], +p[1] - 1, +p[2] + n));
+    function pad(x) { return (x < 10 ? '0' : '') + x; }
+    return d.getUTCFullYear() + '-' + pad(d.getUTCMonth() + 1) + '-' + pad(d.getUTCDate());
+  }
+  // Календарные группы (1.8.0): каждый день подряд от первой даты
+  // журнала до endDate (или до последней даты, если endDate не задан
+  // или раньше неё), новые сверху. Пустые дни — группы без объектов
+  // (в интерфейсе под ними прочерк). Объекты без даты — в конце.
+  function calendarGroups(objects, endDate) {
+    var groups = groupObjectsByDate(objects);
+    var dated = groups.filter(function (g) { return g.date; });
+    if (!dated.length) return groups;
+    var byDate = {};
+    dated.forEach(function (g) { byDate[g.date] = g; });
+    var first = dated[dated.length - 1].date;
+    var last = dated[0].date;
+    if (endDate && endDate > last) last = endDate;
+    var out = [];
+    for (var d = last; d >= first; d = addDays(d, -1)) {
+      out.push(byDate[d] || { date: d, objects: [] });
+    }
+    return out.concat(groups.filter(function (g) { return !g.date; }));
+  }
+  // Отработано дней и выходных в периоде (1.8.0): worked — число
+  // разных дат с работой в периоде; off — дни периода без работы.
+  // Период обрезан: начало — не раньше первой даты журнала, конец —
+  // не позже сегодня (будущие дни выходными не считаются).
+  function periodWorkedDays(data, mode, key, today) {
+    var set = {}, first = '';
+    (data.objects || []).forEach(function (o) {
+      (o.works || []).forEach(function (w) {
+        (w.days || []).forEach(function (d) {
+          if (!d.date) return;
+          if (!first || d.date < first) first = d.date;
+          var k = mode === 'year' ? d.date.slice(0, 4) : d.date.slice(0, 7);
+          if (k === key) set[d.date] = 1;
+        });
+      });
+    });
+    var worked = Object.keys(set).length;
+    var start, end;
+    if (mode === 'year') { start = key + '-01-01'; end = key + '-12-31'; }
+    else {
+      start = key + '-01';
+      var y = +key.slice(0, 4), m = +key.slice(5, 7);
+      var lastDay = new Date(Date.UTC(y, m, 0)).getUTCDate();
+      end = key + '-' + (lastDay < 10 ? '0' : '') + lastDay;
+    }
+    if (first && first > start) start = first;
+    if (today && today < end) end = today;
+    var total = 0;
+    if (end >= start) {
+      var ps = start.split('-'), pe = end.split('-');
+      total = Math.round((Date.UTC(+pe[0], +pe[1] - 1, +pe[2]) - Date.UTC(+ps[0], +ps[1] - 1, +ps[2])) / 86400000) + 1;
+    }
+    return { worked: worked, off: Math.max(0, total - worked) };
+  }
   // Текст объекта для поиска по ключевым словам (1.3.0).
   function objectSearchText(obj) {
     if (!obj) return '';
@@ -303,7 +363,8 @@
     composeAddress: composeAddress, displayAddress: displayAddress, workTitle: workTitle,
     deleteObject: deleteObject, deleteWork: deleteWork, deleteDay: deleteDay, catalogStats: catalogStats,
     objectDates: objectDates, objectLastDate: objectLastDate, objectMinutesOnDate: objectMinutesOnDate,
-    groupObjectsByDate: groupObjectsByDate, objectSearchText: objectSearchText,
+    groupObjectsByDate: groupObjectsByDate, calendarGroups: calendarGroups, addDays: addDays,
+    periodWorkedDays: periodWorkedDays, objectSearchText: objectSearchText,
     matchesQuery: matchesQuery, filterObjects: filterObjects };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   root.JournalLogic = api;

@@ -126,5 +126,31 @@ L.deleteWork(ls2,'o1','w1'); eq('del stopped work clears lastStop', ls2.lastStop
 const ls3 = {lastStop:{objectId:'o1',workId:'w1',dayId:'d1'}, objects:[{id:'o1',works:[]},{id:'o2',works:[]}]};
 L.deleteObject(ls3,'o2'); eq('del other object keeps lastStop', ls3.lastStop.dayId, 'd1');
 L.deleteObject(ls3,'o1'); eq('del stopped object clears lastStop', ls3.lastStop, null);
+// calendarGroups + periodWorkedDays (1.8.0): пустые дни и выходные
+eq('addDays month back', L.addDays('2026-12-01', -1), '2026-11-30');
+eq('addDays year fwd', L.addDays('2026-12-31', 1), '2027-01-01');
+const cal = {objects:[{id:'c1',works:[{id:'cw1',days:[
+  {date:'2026-11-30',start:'09:00',end:'17:00'},{date:'2026-12-01',start:'09:00',end:'17:00'},
+  {date:'2026-12-02',start:'09:00',end:'17:00'},{date:'2026-12-03',start:'09:00',end:'17:00'},
+  {date:'2026-12-04',start:'09:00',end:'17:00'},{date:'2026-12-07',start:'09:00',end:'17:00'}]}]}]};
+const cg = L.calendarGroups(cal.objects, '2026-12-09');
+eq('calendar groups count', cg.length, 10); // 30.11..09.12 каждый день
+eq('calendar newest first', cg[0].date, '2026-12-09');
+eq('calendar today empty', cg[0].objects.length, 0);
+eq('calendar weekend empty', cg.find(g=>g.date==='2026-12-05').objects.length, 0);
+eq('calendar worked day has object', cg.find(g=>g.date==='2026-12-07').objects.length, 1);
+eq('calendar oldest last', cg[cg.length-1].date, '2026-11-30');
+const cg2 = L.calendarGroups(cal.objects, null);
+eq('calendar no end = last work date', cg2[0].date, '2026-12-07');
+eq('calendar no end count', cg2.length, 8);
+const pwdDec = L.periodWorkedDays(cal, 'month', '2026-12', '2026-12-09');
+eq('dec worked days', pwdDec.worked, 5);
+eq('dec off days', pwdDec.off, 4); // 05,06,08,09
+const pwdNov = L.periodWorkedDays(cal, 'month', '2026-11', '2026-12-09');
+eq('nov worked days', pwdNov.worked, 1);
+eq('nov off days clamped to journal start', pwdNov.off, 0);
+const pwdYear = L.periodWorkedDays(cal, 'year', '2026', '2026-12-09');
+eq('year worked days', pwdYear.worked, 6);
+eq('year off days', pwdYear.off, 4);
 console.log(`TESTS ${pass}/${pass+fail} passed`);
 process.exit(fail ? 1 : 0);
